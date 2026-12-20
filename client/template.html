@@ -260,7 +260,7 @@ function dayCard(index=0,tab=0){
 }
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);if(iso(d)<'2026-01-01')return;day=iso(d);render()}
 const couplePages=[5,6,7,8,10,3]
-function go(k){if(viewer.open){viewer.close();return}editingUs=false;page=k;render();scrollTo(0,0)}
+function go(k){main.classList.remove("quiet");if(viewer.open){viewer.close();return}editingUs=false;page=k;render();scrollTo(0,0)}
 const panel=document.querySelector('#panel'),viewer=document.querySelector('#viewer')
 function message(text,action,yes='Confirmar'){
  panel.innerHTML=`<h3>RK ♡</h3><p>${esc(text)}</p><div class=row>${action?'<button onclick="panel.close()">Cancelar</button>':''}<button class=primary>${action?yes:'Entendi'}</button></div>`
@@ -303,6 +303,7 @@ function enhance(){
 for(const root of [main,form])new MutationObserver(enhance).observe(root,{childList:true})
 window.addEventListener('popstate',()=>{if(viewer.open)viewer.close()})
 function viewPhoto(img){
+ if(img.hasAttribute('data-album'))loadAlbumImage(img)
  viewer.innerHTML='<button aria-label="Fechar imagem">×</button><img alt="Imagem completa">'
  viewer.querySelector('img').src=img.src
  const reel=img.closest('.reel'),offset=reel?.scrollLeft,top=scrollY
@@ -393,7 +394,14 @@ function photoEditor(entries){
    row.innerHTML=`<div class=frame><img alt="Prévia" src="${esc(entry.src)}" style="${layout(entry.crop)}"></div><button type=button class=on>Ajustar</button><button type=button>Remover</button>`
    row.querySelector('.on').onclick=()=>adjust(entry,refresh)
    row.lastElementChild.onclick=()=>message('Remover a foto deste registro?',()=>{entries.splice(entries.indexOf(entry),1);refresh()},'Remover')
-   box.append(row)
+   const caption=document.createElement('input')
+   caption.placeholder='Legenda secundária (opcional)'
+   caption.setAttribute('aria-label','Legenda da foto '+(box.childElementCount/2+1))
+   caption.className='caption'
+   caption.maxLength=120
+   caption.value=entry.caption||''
+   caption.oninput=()=>entry.caption=caption.value
+   box.append(row,caption)
   }
  }
  refresh()
@@ -474,15 +482,16 @@ function stars(score){
 }
 function carousel(list,tracks=false){
  const cinema=page===10
+ const indices=new Map(data.items.map((i,k)=>[i,k]))
  const slides=list.flatMap(i=>{
- const k=data.items.indexOf(i),editBtn=`<button ${page===4&&!editingUs?'hidden':''} class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button>`
+ const k=indices.get(i),editBtn=`<button ${page===4&&!editingUs?'hidden':''} class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button>`
  if(cinema)return [`<div class="slide movie"><h3>${esc(i.title)}</h3><small>${fmt(i.day)}</small>
  <div class=poster>${photos(i)[0]?`<img alt="Pôster de ${esc(i.title)}" src="${esc(photos(i)[0])}">`:icon(10)}</div>
  <div class=row><div><small>Nossa avaliação</small>${ratings(i)}</div>${editBtn}</div><p>${esc(i.note)}</p></div>`]
  if(tracks)return [`<div class=slide><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
  <div class=record><div class=cover>${photos(i)[0]?`<img alt="Capa do disco" src="${esc(photos(i)[0])}">`:'♫'}</div></div>
  <a class=primary href="${esc(i.url)}" target="_blank" rel="noreferrer">▷ Ouvir</a> ${editBtn}<p>${esc(i.note)}</p></div>`]
- return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(i.title)}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" loading=lazy alt="${esc(i.title)}" src="${esc(src)}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`)
+ return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(i.title)}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(i.title)}"></div>${i.captions?.[j]?`<div class="photoNote">${esc(i.captions[j])}</div>`:''}<time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`)
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
  return `<div class=reel tabindex=0 aria-label="${cinema?'Filmes':tracks?'Discos':'Fotografias'}" onscroll="updateReel(this)">${slides.join('')}</div>
@@ -515,7 +524,7 @@ function groupAlbum(items){
  if(!groups.length)return ''
  return `<div class=row><h3>Dias juntos</h3><button class=on onclick="periods=!periods;render()">${periods?'Separar por dia':'Juntar dias seguidos'}</button></div>`+groups.map(g=>`
  <article class=dayGroup><div class=row><strong>${fmt(g.first)}${g.last!==g.first?' – '+fmt(g.last):''}</strong><small>${g.pics.length} foto${g.pics.length===1?'':'s'}</small></div>
- <div class=tiles>${g.pics.map(pic=>`<button onclick="jumpPhoto(${pic.position})"><img loading=lazy alt="${esc(pic.title)}" src="${esc(pic.src)}"></button>`).join('')}</div></article>`).join('')
+ <div class=tiles>${g.pics.map(pic=>`<button onclick="jumpPhoto(${pic.position})"><img loading=lazy alt="${esc(pic.title)}" data-album decoding=async data-position="${pic.position}"></button>`).join('')}</div></article>`).join('')
 }
 function jumpPhoto(position){
  const reel=main.querySelector('.reel')
@@ -523,14 +532,59 @@ function jumpPhoto(position){
  reel.scrollIntoView({block:'center'})
  viewPhoto(reel.children[position].querySelector('img'))
 }
+let albumObserver
+function loadAlbumImage(img){
+ if(!img||img.hasAttribute('src'))return
+ const slide=img.closest('.slide')||main.querySelector('.reel')?.children[Number(img.dataset.position)]
+ if(!slide)return
+ const item=data.items[+slide.dataset.record]
+ img.src=photos(item)[+slide.dataset.photo]
+}
+function initAlbum(){
+ const reel=main.querySelector('.reel')
+ if(!reel)return
+ const last=reel.lastElementChild
+ loadAlbumImage(last.querySelector('img'))
+ reel.scrollTo({left:reel.scrollWidth,behavior:'instant'})
+ updateReel(reel)
+ albumObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(!entry.target.isConnected)continue
+   if(entry.isIntersecting)loadAlbumImage(entry.target)
+   else entry.target.removeAttribute('src')
+  }
+ },{rootMargin:'210px'})
+ main.querySelectorAll('img[data-album]').forEach(img=>albumObserver.observe(img))
+}
+function refreshShared(){
+ const top=scrollY,reel=main.querySelector('.reel')
+ const offset=reel?.scrollLeft||0
+ const current=reel?.children[Math.round(offset/(reel.children[0].offsetWidth+20))]
+ const id=current&&data.items[current.dataset.record]?.id
+ const open=[...main.querySelectorAll('details')].map(d=>d.open)
+ display()
+ main.classList.add('quiet')
+ render()
+ main.querySelectorAll('details').forEach((d,k)=>{if(k<open.length)d.open=open[k]})
+ const updated=main.querySelector('.reel')
+ if(updated&&reel){
+  const idx=id?[...updated.children].findIndex(s=>data.items[s.dataset.record]?.id===id&&s.dataset.photo===current.dataset.photo):-1
+  updated.scrollTo({left:idx<0?offset:idx*(updated.children[0].offsetWidth+20),behavior:'instant'})
+  updateReel(updated)
+ }
+ scrollTo(0,top)
+}
 function render(){
+ albumObserver?.disconnect()
+ albumObserver=null
 const active=couplePages.includes(page)?4:page
 navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" aria-current="${active===k?'page':'false'}" onclick="go(${k})">${navIcon(k,active)}${tabs[k]}</button>`).join('')
-let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=(!data.start||data.start===milestonesStart)?firstMeeting:data.start,next=1
+const order=new Map(data.items.map((i,k)=>[i,k]))
+let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||(b.createdAt||0)-(a.createdAt||0)||order.get(b)-order.get(a)),start=(!data.start||data.start===milestonesStart)?firstMeeting:data.start,next=1
 if(start)while(boda(next)<today())next+=next<12?1:12
 let days=start?Math.round((date(today())-date(start))/86400000):0
 if(page===0)main.innerHTML=`<section class=welcome>
-<small>NOSSO CANTINHO</small>
+<small>NOSSO AMOR</small>
 <img class=customCover alt="Ilustração do casal" src="${esc(cover)}">
 <div class=story><h1>${esc(data.couple)||'Nós dois'}</h1>
 <p><strong>${days} dias</strong><br>Nos conhecemos em <time>${fmt(start)}</time></p>
@@ -542,10 +596,10 @@ if(day<'2026-01-01')day='2026-01-01'
 let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
 let anniversary=0;if(start){let s=date(milestonesStart),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>=0&&(n<=12||n%12===0)){ann=boda(n);anniversary=n}}
 while(iso(d).slice(0,7)===day.slice(0,7)){
-let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
+let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v&&[0,1,4].includes(i.kind))?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
 main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?loveMark+(anniversary?esc(title(anniversary)):'Início do namoro'):day===start?loveMark+'Nos conhecemos':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
-if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)).reverse())+groupAlbum(items)
+if(page===2){main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)).reverse())+groupAlbum(items);initAlbum()}
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class="${editingUs?'on':'pencil'}" aria-label="${editingUs?'Concluir':'Editar casal'}" onclick="editingUs=!editingUs;render()">${editingUs?'Concluir':pencil}</button></div>
 ${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontro</button>':''}
@@ -572,7 +626,7 @@ show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value=
 function removeItem(k){message('Excluir este registro?',()=>save({...data,items:data.items.filter((_,j)=>j!==k)}),'Excluir')}
 function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const i=data.items[k]||{day:v,kind}
- const entries=photos(i).map((src,j)=>({src,crop:i.crops?.[j]}))
+ const entries=photos(i).map((src,j)=>({src,crop:i.crops?.[j],caption:i.captions?.[j]||''}))
  if(locked(i))return
  show(`<h3 id=editHeading></h3><label ${k>=0||i.kind>=8?'hidden':''}>Tipo<select name=t>${types.map((t,j)=>j>=8&&i.kind!==j?'':`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
  <label><span id=titleText>Título</span><input name=a required maxlength=120 value="${esc(i.title)}"></label>
@@ -590,7 +644,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const t=k>=0?i.kind:+f.get('t')
  if(page===2&&k<0&&!entries.length)return message('Escolha uma foto para o álbum.')
  const items=data.items.slice()
- items[k<0?items.length:k]={id:i.id,letter:i.letter,crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
+ items[k<0?items.length:k]={id:i.id,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
  if(page===1)day=f.get('d')
  save({...data,items})
  })

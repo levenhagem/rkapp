@@ -143,7 +143,8 @@ async function sync(){
    if(batch.length<250)break
   }
   if(mark!==epoch)return
-  let changed=JSON.stringify(people)!==JSON.stringify(members),note=false,conflict=false
+  let changed=people.length!==members.length||members.some((m,i)=>m.id!==people[i]?.id||m.name!==people[i]?.name),note=false,conflict=false
+  let visibleChange=changed
   for(const r of remote){
    const old=target[r.id]
    if(old?.base===r.version)continue
@@ -160,6 +161,7 @@ async function sync(){
     }else conflict=true
    }
    if(connected&&!old&&r.payload?.kind===8&&r.author!==uid)note=true
+   visibleChange=true
    target[r.id]={doc:await unpack(r.payload,r.id),base:r.version,author:r.author}
    changed=true
   }
@@ -174,10 +176,11 @@ async function sync(){
   }
   if(mark!==epoch)return
   if(changed){
-   if(modal.open||viewer.open||panel.open){notice='Atualização pendente';return}
+   if(visibleChange&&(modal.open||viewer.open||panel.open)){notice='Atualização pendente';return}
    await persist(key,{rows:target,people:members})
    if(mark!==epoch)return
-   rows=target;people=members;display();render()
+   rows=target;people=members
+   if(visibleChange)refreshShared()
    if(note)alertNote()
    if(conflict)message('Houve duas alterações no mesmo registro. Confira a versão compartilhada e as cópias offline.')
   }
@@ -209,7 +212,9 @@ async function startRK(){
 }
 addEventListener('online',sync)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
-setInterval(()=>{if(!document.hidden)sync()},30000)
+setInterval(()=>{
+ if(!document.hidden&&navigator.onLine&&(stream?.state!=='joined'||!connected||notice||Object.values(rows).some(r=>r.dirty)))sync()
+},30000)
 for(const dialog of [modal,viewer,panel])dialog.addEventListener('close',()=>{if(notice==='Atualização pendente')sync()})
 function authentication(register=false){
  show(`<h3>${register?'Ativar minha conta':'Entrar no RK'}</h3>
