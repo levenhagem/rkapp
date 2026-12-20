@@ -116,9 +116,33 @@ fieldset.score{border:0;padding:0;margin:15px 0;color:#465f83;font-size:14px}
 .score label{position:relative;width:44px;text-align:center;margin:0;cursor:pointer;font:34px/46px system-ui;color:#315ed7}
 .score input{position:absolute;inset:0;opacity:0;margin:0;height:100%;cursor:pointer}
 .score label:focus-within{outline:2px solid royalblue;border-radius:8px}
+.grid .marked:before{display:none}
+.grid .marked:not(.twelfth){color:#2346ad;font-weight:850}
+.calendar{touch-action:pan-y}
+.month{display:grid;place-items:center;width:40px;height:40px;background:#e1efff;color:#2346ad}
+.month svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.switcher button,.switcher button.on{padding:8px 3px!important;font-size:13px!important;white-space:nowrap}
+.choice{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;background:#edf5ff;padding:13px;margin:8px 0;color:#234180;overflow-wrap:anywhere}
+.choice.year{width:auto}
+.choice:after{content:'';width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);flex:none}
+.options{display:grid;max-height:55vh;overflow:auto}
+.options button{text-align:left;overflow-wrap:anywhere;padding:13px}
+.print{padding:0 12px 6px}
+.print figcaption{font:600 25px/1.1 Caveat,cursive;padding:12px 0}
+.print time{font-size:19px;line-height:1.1;margin-top:6px}
+.frame{aspect-ratio:1;overflow:hidden;background:#f0f6ff}
+.frame img{width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0;display:block}
+.preview{width:min(100%,31vh);margin:auto}
+.thumb{margin-bottom:10px}.thumb .frame{width:76px}
+#panel input[type=range]{padding:0;accent-color:royalblue}
+#viewer{padding:0;border:0;border-radius:0;max-width:100vw;max-height:100%;width:100vw;height:100%;background:#000}
+#viewer img{width:100%;height:100%;max-height:none;object-fit:contain;background:black;border-radius:0}
+#viewer button{position:absolute;top:14px;right:14px;font-size:28px;width:44px;height:44px;padding:0;background:#131b2dbb;color:white;border-radius:50%}
+main img,form img{cursor:zoom-in}
+@media(max-width:370px){.albumhead h2{font-size:21px}.albumhead .primary{padding:9px!important}.albumhead{gap:4px}}
 </style>
 <header><strong>RK ♡</strong></header>
-<main></main><dialog><form></form></dialog>
+<main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
 <footer>Dados salvos só neste navegador<br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer><nav aria-label="Navegação principal"></nav>
 <script>
 const navigation=document.querySelector('nav')
@@ -143,12 +167,12 @@ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 let req=indexedDB.open('RK',1)
 req.onupgradeneeded=()=>req.result.createObjectStore('rk')
 req.onsuccess=()=>{db=req.result;let q=db.transaction('rk').objectStore('rk').get(1);q.onsuccess=()=>{data=q.result||data;render()}}
-req.onerror=()=>alert('Armazenamento indisponível neste navegador.')
+req.onerror=()=>message('Armazenamento indisponível neste navegador.')
 function save(next){
 let tx=db.transaction('rk','readwrite')
 tx.objectStore('rk').put(next,1)
 tx.oncomplete=()=>{data=next;modal.close();render()}
-tx.onabort=()=>alert('Erro ao salvar. Verifique o espaço disponível.')
+tx.onabort=()=>message('Erro ao salvar. Verifique o espaço disponível.')
 }
 function boda(n){
 let d=date(data.start),num=d.getDate()
@@ -192,9 +216,9 @@ function dayCard(index=0,tab=0){
  const special=locked(i)||i.kind===8
  const pics=special?[]:photos(i)
  const selector=records.length>1?`<label>Registros do dia<select onchange="dayCard(+this.value)">${records.map((r,j)=>`<option value="${j}" ${j===index?'selected':''}>${j+1}. ${esc(r.time)} ${esc(r.title)}</option>`).join('')}</select></label>`:''
- const tabs=special?'':`<div class="switcher">${['Detalhes','Fotos ('+pics.length+')'].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
+ const tabs=special?'':`<div class="switcher">${['Detalhes','Fotos ('+pics.length+')','Cartinha'].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
  form.innerHTML=`<div class=row><strong>${fmt(day)}</strong><button type=button onclick="modal.close()">Fechar</button></div>${selector}${tabs}
- ${tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')||'<p>Este registro ainda não tem fotos.</p>'}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>`:cards([i],'')}
+ ${tab===2?letterTab(i,k):tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')||'<p>Este registro ainda não tem fotos.</p>'}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>`:cards([i],'')}
  <button class=primary type=button onclick="modal.close();edit()">＋ Evento</button>`
  form.querySelectorAll('button').forEach(b=>b.type='button')
  if(!tab)form.querySelectorAll('article>img').forEach(img=>img.remove())
@@ -204,10 +228,157 @@ function dayCard(index=0,tab=0){
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);if(iso(d)<'2026-01-01')return;day=iso(d);render()}
 const couplePages=[5,6,7,8,10,3]
 function go(k){page=k;render();scrollTo(0,0)}
+const panel=document.querySelector('#panel'),viewer=document.querySelector('#viewer')
+function message(text,action,yes='Confirmar'){
+ panel.innerHTML=`<h3>RK ♡</h3><p>${esc(text)}</p><div class=row>${action?'<button onclick="panel.close()">Cancelar</button>':''}<button class=primary>${action?yes:'Entendi'}</button></div>`
+ panel.querySelector('.primary').onclick=()=>{panel.close();action?.()}
+ panel.showModal()
+}
+form.noValidate=true
+function validate(){
+ const field=[...form.elements].find(el=>el.willValidate&&(!el.validity.valid||(el.required&&el.type!=='radio'&&!el.value.trim())))
+ if(!field)return true
+ const labels={a:'Escreva um título.',n:'Escreva sua mensagem.',score:'Escolha de 1 a 5 estrelas.',artist:'Informe o artista.',url:'Informe o link completo da música, começando com https://',place:'Informe o local.',c:'Preencha os nomes do casal.',s:'Escolha uma data de início válida.',d:'Escolha uma data válida.'}
+ message(labels[field.name]||'Confira o campo destacado.')
+ panel.addEventListener('close',()=>field.focus(),{once:true})
+ return false
+}
+function enhance(){
+ for(const select of document.querySelectorAll('select:not([hidden])')){
+  select.hidden=true
+  const btn=document.createElement('button')
+  btn.className='choice'+(select.classList.contains('year')?' year':'')
+  btn.type='button'
+  const refresh=()=>btn.textContent=select.selectedOptions[0]?.textContent||'Escolher'
+  refresh()
+  select.after(btn)
+  btn.onclick=e=>{
+   e.preventDefault()
+   panel.innerHTML='<div class=row><strong>Escolher opção</strong><button onclick="panel.close()">Fechar</button></div><div class=options></div>'
+   for(const option of select.options){
+    const item=document.createElement('button')
+    item.textContent=option.textContent
+    if(option.selected)item.className='on'
+    item.onclick=()=>{panel.close();select.value=option.value;refresh();select.dispatchEvent(new Event('change'))}
+    panel.querySelector('.options').append(item)
+   }
+   panel.showModal()
+   panel.querySelector('.on')?.scrollIntoView({block:'nearest'})
+  }
+ }
+}
+for(const root of [main,form])new MutationObserver(enhance).observe(root,{childList:true})
 function viewPhoto(img){
- form.innerHTML='<button type=button onclick="modal.close()">Fechar</button>'
- form.append(img.cloneNode())
- modal.showModal()
+ viewer.innerHTML='<button aria-label="Fechar imagem">×</button><img alt="Imagem completa">'
+ viewer.querySelector('img').src=img.src
+ viewer.onclick=()=>viewer.close()
+ viewer.showModal()
+}
+document.addEventListener('click',e=>{
+ if(e.target.matches('main img, form img')&&!e.target.closest('button,label'))viewPhoto(e.target)
+})
+async function jpeg(file){
+ const pic=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(pic.width,pic.height))
+ canvas.width=Math.max(1,pic.width*scale);canvas.height=Math.max(1,pic.height*scale)
+ canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height)
+ pic.close()
+ return canvas.toDataURL('image/jpeg',.88)
+}
+function layout(c){
+ const clamp=(v,max,fallback)=>Number.isFinite(v)?Math.min(max,Math.max(0,v)):fallback
+ const x=clamp(c?.x,100,50),y=clamp(c?.y,100,50),z=Math.max(.5,clamp(c?.z,3,1))
+ return 'object-position:'+x+'% '+y+'%;transform-origin:'+x+'% '+y+'%;transform:scale('+z+')'
+}
+function adjust(entry,refresh){
+ const c={x:50,y:50,z:1,...entry.crop}
+ panel.innerHTML=`<h3>Ajustar foto</h3><div class="frame preview"><img src="${esc(entry.src)}" alt="Prévia do álbum"></div>
+ <label>Tamanho<input type=range min=".5" max="3" step=".05" name=z></label>
+ <label>Horizontal<input type=range name=x></label><label>Vertical<input type=range name=y></label>
+ <div class=row><button onclick="panel.close()">Cancelar</button><button id=resetCrop>Redefinir</button><button class=primary>Aplicar</button></div>`
+ const draw=()=>panel.querySelector('img').style.cssText=layout(c)
+ function reset(){
+  for(const slider of panel.querySelectorAll('input')){
+   slider.value=c[slider.name]
+   slider.oninput=()=>{c[slider.name]=+slider.value;draw()}
+  }
+  draw()
+ }
+ panel.querySelector('#resetCrop').onclick=()=>{Object.assign(c,{x:50,y:50,z:1});reset()}
+ panel.querySelector('.primary').onclick=()=>{entry.crop=c;refresh();panel.close()}
+ reset();panel.showModal()
+}
+function photoEditor(entries){
+ const box=form.querySelector('#thumbnails'),pick=form.elements.p,saveBtn=form.querySelector('.primary')
+ function refresh(){
+  box.replaceChildren()
+  for(const entry of entries){
+   const row=document.createElement('div')
+   row.className='row thumb'
+   row.innerHTML=`<div class=frame><img alt="Prévia" src="${esc(entry.src)}" style="${layout(entry.crop)}"></div><button type=button class=on>Ajustar</button><button type=button>Remover</button>`
+   row.querySelector('.on').onclick=()=>adjust(entry,refresh)
+   row.lastElementChild.onclick=()=>message('Remover a foto deste registro?',()=>{entries.splice(entries.indexOf(entry),1);refresh()},'Remover')
+   box.append(row)
+  }
+ }
+ refresh()
+ pick.onchange=async()=>{
+  const files=[...pick.files],kind=+form.elements.t.value
+  if(!files.length)return
+  pick.value=''
+  if(kind===9&&files.length>1)return message('Escolha apenas um pôster.')
+  saveBtn.disabled=pick.disabled=true
+  saveBtn.textContent='Preparando…'
+  try{
+   const added=[]
+   for(const file of files)added.push({src:await jpeg(file)})
+   if(!box.isConnected||!modal.open)return
+   if(kind===9)entries.length=0
+   if(kind===6)entries.unshift(...added)
+   else entries.push(...added)
+   refresh()
+  }catch{message('Não foi possível ler a imagem. Escolha outra foto.')}
+  finally{saveBtn.disabled=pick.disabled=false;saveBtn.textContent='Salvar'}
+ }
+}
+function letterTab(i,k){
+ return `<h3>Cartinha</h3>${i.letter?`<img alt="Cartinha" src="${esc(i.letter)}"><button type=button onclick="changeLetter(${k})">Remover</button>`:'<p>Guarde aqui a foto de uma cartinha deste dia.</p>'}
+ <label class=upload>${icon(2)}${i.letter?'Trocar foto':'Anexar cartinha'}<input type=file multiple accept="image/*" onchange="changeLetter(${k},this)"></label>`
+}
+async function changeLetter(k,input){
+ const original=data.items[k]
+ const write=letter=>{
+  if(data.items[k]!==original)return
+  const items=data.items.slice()
+  items[k]={...original,letter}
+  save({...data,items})
+ }
+ if(!input)return message('Remover a foto da cartinha?',()=>write(null),'Remover')
+ if(input.files.length!==1)return message('Escolha uma foto por cartinha.')
+ try{const src=await jpeg(input.files[0]);if(input.isConnected&&modal.open)write(src)}
+ catch{message('Não foi possível abrir a foto.')}
+}
+let swipe
+main.addEventListener('touchstart',e=>{
+ swipe=e.touches.length===1&&e.target.closest('.calendar')?e.touches[0]:null
+},{passive:true})
+main.addEventListener('touchend',e=>{
+ if(!swipe||page!==1)return
+ const x=e.changedTouches[0].clientX-swipe.clientX,y=e.changedTouches[0].clientY-swipe.clientY
+ swipe=null
+ if(Math.abs(x)>48&&Math.abs(x)>Math.abs(y)*1.6){if(e.cancelable)e.preventDefault();shiftMonth(x<0?1:-1)}
+},{passive:false})
+function albumEdit(){
+ const el=main.querySelector('.reel')
+ if(!el)return
+ const idx=Math.round(el.scrollLeft/(el.children[0].offsetWidth+20))
+ const slide=el.children[idx]
+ edit(+slide.dataset.record)
+ const row=form.querySelectorAll('.thumb')[+slide.dataset.photo]
+ if(row){
+  row.style.background='#e1efff'
+  row.scrollIntoView({block:'center'})
+  row.querySelector('.on').focus({preventScroll:true})
+ }
 }
 function openLetter(k){
  const i=data.items[k]
@@ -240,7 +411,7 @@ function carousel(list,tracks=false){
  if(tracks)return [`<div class=slide><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
  <div class=record><div class=cover>${photos(i)[0]?`<img alt="Capa do disco" src="${esc(photos(i)[0])}">`:'♫'}</div></div>
  <a class=primary href="${esc(i.url)}" target="_blank" rel="noreferrer">▷ Ouvir</a> ${editBtn}<p>${esc(i.note)}</p></div>`]
- return photos(i).map(src=>`<div class=slide><figure class=print><img tabindex=0 role=button onclick="viewPhoto(this)" onkeydown="if(event.key==='Enter')viewPhoto(this)" loading=lazy alt="${esc(i.title)}" src="${esc(src)}"><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure><h3>${esc(i.title)}</h3>${editBtn}</div>`)
+ return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(i.title)}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" loading=lazy alt="${esc(i.title)}" src="${esc(src)}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`)
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
  return `<div class=reel tabindex=0 aria-label="${cinema?'Filmes':tracks?'Discos':'Fotografias'}" onscroll="updateReel(this)">${slides.join('')}</div>
@@ -265,9 +436,9 @@ let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDa
 if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0)ann=boda(n)}
 while(iso(d).slice(0,7)===day.slice(0,7)){
 let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
-main.innerHTML=`<article><div class=row><button aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)">←</button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button onclick="shiftMonth(1)">→</button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ Bodas':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
+main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ Bodas':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
-if(page===2)main.innerHTML='<div class=row><h2>Nosso álbum</h2><button class=primary onclick="edit()">＋ Fotos</button></div>'+carousel(items.filter(i=>!locked(i)))
+if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button></div>
 <div class="shortcuts">${couplePages.map(k=>`<button onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')}</div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
@@ -284,15 +455,16 @@ if(couplePages.includes(page))main.insertAdjacentHTML('afterbegin','<button clas
 }
 function show(html,submit){
 form.innerHTML='<div class=row><strong>RK ♡</strong><button type=button onclick="modal.close()">Fechar</button></div>'+html+'<button class=primary>Salvar</button>'
-form.onsubmit=e=>{e.preventDefault();submit(new FormData(form))}
+form.onsubmit=e=>{e.preventDefault();if(validate())submit(new FormData(form))}
 modal.showModal()
 }
 function profile(){
 show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Estamos juntos desde<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start}"></label>`,f=>{year=0;save({...data,couple:f.get('c'),start:f.get('s')})})
 }
-function removeItem(k){if(confirm('Excluir este registro?'))save({...data,items:data.items.filter((_,j)=>j!==k)})}
+function removeItem(k){message('Excluir este registro?',()=>save({...data,items:data.items.filter((_,j)=>j!==k)}),'Excluir')}
 function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const i=data.items[k]||{day:v,kind}
+ const entries=photos(i).map((src,j)=>({src,crop:i.crops?.[j]}))
  if(locked(i))return
  show(`<label ${i.kind>=8?'hidden':''}>Tipo<select name=t>${types.map((t,j)=>j>=8&&i.kind!==j?'':`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
  <label><span id=titleText>Título</span><input name=a required maxlength=120 value="${esc(i.title)}"></label>
@@ -304,27 +476,13 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  <label>Artista<input name=artist maxlength=100 value="${esc(i.artist)}"></label>
  <label id=song>Link da música<input name=url type=url pattern="https://.+" placeholder="https://…" value="${esc(i.url)}"></label>
  <div ${i.kind===8?'hidden':''}><label class=upload><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5"/></svg><span id=uploadText></span><input type=file multiple name=p accept="image/*"></label>
- ${photos(i).map((src,j)=>`<label class=row><img style="width:75px" src="${esc(src)}"><input style="width:auto" type=checkbox name=r value="${j}">Remover foto ${j+1}</label>`).join('')}
+ <div id=thumbnails></div>
  </div><small id=warning>A mensagem e as fotos ficam ocultas até a data escolhida. A cópia de segurança contém o conteúdo sem criptografia.</small>
  ${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
- const t=i.kind===8?8:+f.get('t'),files=t===8?[]:f.getAll('p').filter(file=>file.size),pics=photos(i).filter((_,j)=>!f.getAll('r').includes(String(j)))
- const btn=form.querySelector('.primary')
- btn.disabled=true
- try{
- if(t===9&&files.length){
- if(files.length>1){btn.disabled=false;return alert('Escolha apenas um pôster.')}
- pics.length=0
- }
- const previous=t===6&&files.length?pics.splice(0):[]
- for(const file of files){
- let pic=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(pic.width,pic.height))
- canvas.width=pic.width*scale;canvas.height=pic.height*scale;canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);pics.push(canvas.toDataURL('image/jpeg',.88));pic.close()
- }
- pics.push(...previous)
- }catch{return alert('Não foi possível ler uma das fotos.')}finally{btn.disabled=false}
- if(!modal.open||!btn.isConnected)return
+ const t=i.kind===8?8:+f.get('t')
+ if(page===2&&k<0&&!entries.length)return message('Escolha uma foto para o álbum.')
  const items=data.items.slice()
- items[k<0?items.length:k]={photos:pics,score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
+ items[k<0?items.length:k]={letter:i.letter,crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
  if(page===1)day=f.get('d')
  save({...data,items})
  })
@@ -342,11 +500,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  fields.a.classList.toggle('hand',t===8)
  fields.d.classList.toggle('hand',t===8)
  fields.n.classList.toggle('hand',t===8)
- fields.p.onchange=()=>{
- const count=fields.p.files.length
- form.querySelector('#uploadText').textContent=count?(count===1?'1 foto selecionada':count+' fotos selecionadas'):(t===9?'Escolher pôster':t===6?'Escolher capa':'Escolher fotos')
- }
- fields.p.onchange()
+ form.querySelector('#uploadText').textContent=t===9?'Escolher pôster':t===6?'Escolher capa':'Escolher fotos'
  fields.n.required=t===5||t===8
  fields.d.min=t===5&&i.kind!==5||t===5&&k<0?iso(new Date(date(today()).getTime()+86400000)):page===1?'2026-01-01':''
  if(fields.d.value<fields.d.min)fields.d.value=fields.d.min
@@ -356,12 +510,12 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  form.querySelector('.score').onchange=paint
  paint()
  }
- fields.t.onchange=sync;sync()
+ fields.t.onchange=sync;sync();photoEditor(entries)
 }
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='RK-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 restore.onchange=async e=>{
 try{let b=JSON.parse(await e.target.files[0].text()),valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(date(s))===s
-if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>(!i.photos||(Array.isArray(i.photos)&&i.photos.every(src=>typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
-if(confirm('Substituir todos os registros locais pelos desta cópia?'))save(b)
-}catch{alert('Cópia inválida.')}e.target.value=''}
+if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>(!i.letter||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.letter))&&(!i.photos||(Array.isArray(i.photos)&&i.photos.every(src=>typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
+message('Substituir todos os registros locais pelos desta cópia?',()=>save(b),'Substituir')
+}catch{message('Cópia inválida.')}e.target.value=''}
 </script></html>
