@@ -147,7 +147,7 @@ public class Main extends Activity {
         }
     }
     @Override public void onBackPressed(){
-        web.evaluateJavascript("(()=>{if(document.querySelector('dialog[open]'))Array.from(document.querySelectorAll('dialog[open]')).pop().close();else if(page)go(couplePages.includes(page)?4:0);else return false;return true})()",v->{if(!"true".equals(v))finish();});
+        web.evaluateJavascript("(()=>{if(document.querySelector('#viewer[open]'))document.querySelector('#viewer').close();else if(document.querySelector('dialog[open]'))Array.from(document.querySelectorAll('dialog[open]')).pop().close();else if(page)go(couplePages.includes(page)?4:0);else return false;return true})()",v->{if(!"true".equals(v))finish();});
     }
     @Override protected void onDestroy(){closeOutput();web.destroy();super.onDestroy();}
 }
