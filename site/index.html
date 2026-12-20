@@ -1,13 +1,34 @@
 <!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>RK · Nosso cantinho</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#faf7f2;color:#402e37;font:16px system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header,main{max-width:1020px;margin:auto;padding:24px}header strong{font: bold 34px Georgia;letter-spacing:-3px;color:#922e49}button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:#f6f1ed;max-width:100%}button{cursor:pointer;background:transparent;font-size:14px;font-weight:600}button:hover,.on{background:#f4e1e3;color:#942942}.primary{background:#922e49;color:white;padding:13px 19px}h1,h2,h3{font:normal 32px Georgia;margin:12px 0}h1{font-size:clamp(36px,6vw,62px);letter-spacing:-2px}h3{font-size:23px}small,label{color:#785f65;font-size:14px}p{line-height:1.6;white-space:pre-wrap}article,section,dialog{border:1px solid #ebdfda;background:white;padding:22px;border-radius:24px;overflow-wrap:anywhere}section{position:relative;background:#f6dbd8;padding:5%;overflow:hidden;border:0;margin-bottom:26px}section svg{position:absolute;width:42%;right:0;bottom:0}section div{position:relative;width:62%}section small{letter-spacing:2px;font-size:11px;font-weight:bold}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin:18px 0}img{width:100%;max-height:55vh;object-fit:contain;border-radius:15px;background:#faf7f2}dialog{width:430px;color:inherit}dialog::backdrop{background:#31202b77}label,input,select,textarea{display:block;width:100%;margin:9px 0}label{margin:18px 0}footer{text-align:center;margin:36px auto;color:#785f65;font-size:13px}.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;margin:16px 0}.grid button{padding:12px 0}.marked{box-shadow:inset 0 -4px #bf6173}summary{cursor:pointer;padding:14px 0;border-top:1px solid #eee}a{color:#922e49}
-@media(max-width:690px){header{flex-wrap:wrap}header,main{padding:14px}nav{order:3;width:100%;gap:0}button{font-size:13px;padding:10px 6px}section div{width:100%}section svg{width:38%}section{padding:22px}section p{width:75%}article{padding:16px}h2{font-size:26px}}
-</style>
-<header><strong>RK ♡</strong><nav></nav><button class=primary onclick="edit()">＋ Registrar</button></header>
+*{box-sizing:border-box}body{margin:0;background:#f6faff;color:#132b54;font:16px Urbanist,system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header,main{max-width:1020px;margin:auto;padding:24px}header strong{font: bold 34px Urbanist,sans-serif;letter-spacing:-3px;color:#4169E1}button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:#f0f6ff;max-width:100%}button{cursor:pointer;background:transparent;font-size:14px;font-weight:600}button:hover,.on{background:#e1efff;color:#2346a1}.primary{background:#4169E1;color:white;padding:13px 19px}h1,h2,h3{font:720 32px Urbanist,sans-serif;margin:12px 0}h1{font-size:clamp(36px,6vw,62px);letter-spacing:-2px}h3{font-size:23px}small,label{color:#465f83;font-size:14px}p{line-height:1.6;white-space:pre-wrap}article,section,dialog{border:1px solid #dce8fa;background:white;padding:22px;border-radius:24px;overflow-wrap:anywhere}section{position:relative;background:#BDE0FE;padding:5%;overflow:hidden;border:0;margin-bottom:26px}section>svg{position:absolute;width:42%;right:0;bottom:0}section div{position:relative;width:62%}section small{letter-spacing:2px;font-size:11px;font-weight:bold}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin:18px 0}img{width:100%;max-height:55vh;object-fit:contain;border-radius:15px;background:#f6faff}dialog{width:430px;color:inherit}dialog::backdrop{background:#14213d77}label,input,select,textarea{display:block;width:100%;margin:9px 0}label{margin:18px 0}footer{text-align:center;margin:36px auto;color:#465f83;font-size:13px}.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;margin:16px 0}.grid button{padding:12px 0}.marked{box-shadow:inset 0 -4px #4169E1}summary{cursor:pointer;padding:14px 0;border-top:1px solid #eee}a{color:#4169E1}
+@media(max-width:690px){header{flex-wrap:wrap}header,main{padding:14px}nav{order:3;width:100%;gap:0}button{font-size:13px;padding:10px 6px}section div{width:100%}section>svg{width:38%}section{padding:22px}section p{width:75%}article{padding:16px}h2{font-size:26px}}
+@font-face{font-family:Urbanist;src:url(Urbanist.ttf) format("truetype");font-weight:100 900;font-display:swap}
+body{font-weight:500}
+body:before{content:"";position:absolute;top:0;left:0;width:100%;height:90px;background:white;z-index:-1}
+header strong{letter-spacing:-2px;font-weight:850}
+button{font-weight:700}
+.icon{width:20px;height:20px;vertical-align:middle;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+section{background:linear-gradient(112deg,#e2f3ff,#BDE0FE 65%,#87CEEB)}
+section small{color:#24477b}
+section p{font-size:18px;font-weight:600}
+article{box-shadow:0 7px 24px #4169e109}
+.primary:hover{background:#284dbd;color:white}
+:focus-visible{outline:3px solid #2346a1;outline-offset:2px}
+@media(max-width:840px){header{flex-wrap:wrap;background:white}nav{order:3;width:100%;justify-content:space-around}nav .icon{display:block;margin:0 auto 5px}nav button{padding:9px 6px;flex:1}section p{font-size:16px}}
+@media(max-width:500px){section>svg{width:35%}section div{width:100%}section p{width:66%}h1{font-size:34px}section .primary{padding:12px}nav{gap:0}nav button{padding:8px 3px}}
+aside>article>button.on{display:block;margin-top:14px;padding:10px 14px}</style>
+<header><strong>RK ♡</strong><nav></nav><button class=primary onclick="edit()"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Registrar</button></header>
 <main></main><dialog><form></form></dialog>
 <footer>Dados salvos só neste navegador<br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer>
 <script>
 const main=document.querySelector('main'),modal=document.querySelector('dialog'),form=document.querySelector('form')
+const paths=[
+'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M8 15h2m4 0h2',
+'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 4-5 5 6M9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+'M5 4h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM7 12l3 3 7-7',
+'M12 21C-8 8 7-2 12 7 17-2 32 8 12 21Z']
+const icon=k=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 const tabs=['Início','Calendário','Álbum','Planos','Nós'],types=['Momento','Evento','Plano','Gosto em comum','Boda']
 const names=['Beijinho','Sorvete','Algodão-doce','Pipoca','Chocolate','Pluminha','Purpurina','Pompom','Pirulito','Pintinho','Chiclete','Papel']
 function iso(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,0),String(d.getDate()).padStart(2,0)].join('-')}
@@ -37,14 +58,14 @@ return '<aside>'+(list.length?list.map(i=>`<article>${i.photo?'<img alt="Foto do
 function togglePlan(k){save({...data,items:data.items.map((i,j)=>j===k?{...i,done:!i.done}:i)})}
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);day=iso(d);render()}
 function render(){
-document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" onclick="page=${k};render()">${t}</button>`).join('')
+document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" onclick="page=${k};render()">${icon(k)}${t}</button>`).join('')
 let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)),start=data.start,next=1
 if(start)while(boda(next)<today())next++
 let days=start?Math.round((date(today())-date(start))/86400000):0
 if(page===0)main.innerHTML=`<section>
-<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffeecf"/><path fill="#de9293" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#af5367" d="M30 300Q180 290 286 212T440 200V310"/>
-<g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#a63752"/><path d="M130 106Q130 44 173 44T216 106" stroke="#a63752" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffe4cc"/><path d="M171 143v30" stroke="#ffe4cc" stroke-width="12"/></g>
-<path fill="#fff9ef" stroke="#743044" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#932a46" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>
+<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
+<g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
+<path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>
 <div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+title(next)+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class=primary onclick="profile()">${start?'Editar casal':'Configurar casal'}</button></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <h2>Últimas lembranças</h2>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro. <button class=on onclick="edit()">Registrar momento</button>')}`
