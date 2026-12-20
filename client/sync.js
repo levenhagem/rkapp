@@ -199,7 +199,7 @@ async function connect(user){
  await sync()
 }
 async function startRK(){
- localAvatar=await readCache('avatar')||'';cover=await readCache('cover')||''
+ localAvatar=await readCache('avatar')||'';cover=await readCache('cover')||bundledCover
  local=await readCache(1)||empty()
  let cached
  try{cached=sb&&(await sb.auth.getSession()).data.session}catch{}
@@ -280,6 +280,7 @@ async function leave(){
   location.reload()
  },'Sair')
 }
+const bundledCover=window.rkBundledCover||''
 let localAvatar='',cover=''
 function profilePicture(){
  return (uid?value('profile:'+uid)?.photos?.[0]:localAvatar)||''
@@ -305,7 +306,7 @@ async function setCover(input){
  }catch{message('Não foi possível salvar a ilustração.')}
 }
 async function resetCover(){
- await persist('cover','');cover='';modal.close();go(0)
+ await persist('cover','');cover=bundledCover;modal.close();go(0)
 }
 function account(){
  form.onsubmit=e=>e.preventDefault()
@@ -320,7 +321,7 @@ function account(){
  <button type=button onclick="modal.close();sync()">Sincronizar agora</button>`}
  <h3>Cópia dos registros</h3><div class=row><button type=button class=on onclick="backup()">Baixar cópia</button><button type=button class=on onclick="restore.click()">Importar cópia</button></div>
  <label class=upload>Ilustração do início neste aparelho<input type=file multiple accept="image/*" onchange="setCover(this)"></label>
- ${cover?'<button type=button onclick="resetCover()">Restaurar ilustração</button>':''}
+ ${cover&&cover!==bundledCover?'<button type=button onclick="resetCover()">Restaurar ilustração</button>':''}
  ${uid?'<p>Os dois podem ver e editar os registros compartilhados. As cápsulas são ocultadas apenas na interface.</p><button type=button onclick="leave()">Sair</button>':''}`
  if(!modal.open)modal.showModal()
 }

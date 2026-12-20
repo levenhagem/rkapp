@@ -159,13 +159,20 @@ header{justify-content:space-between;padding-inline:18px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;margin-top:12px}
 .tiles button{padding:0;aspect-ratio:1;overflow:hidden}
 .tiles img{display:block;width:100%;height:100%;object-fit:cover}
-section>.customCover{position:absolute;right:1%;bottom:0;width:39%;height:96%;object-fit:contain;object-position:bottom;background:transparent;cursor:default}
-@media(max-width:600px){section:has(.customCover) div{width:64%}section:has(.customCover) p{width:100%}}
 .period{color:#2346a1;background:#eff6ff;border-radius:12px;text-align:center;padding:9px;font-weight:650}
 .milestone{position:relative}
 .milestone summary{padding-right:50px;line-height:1.45;overflow-wrap:anywhere}
 .milestone summary strong{font-size:18px}
 .milestone>.pencil{position:absolute;right:0;top:28px}
+section.welcome{padding:clamp(18px,4vw,38px);isolation:isolate;background:linear-gradient(122deg,#edf7ff,#bde0fe 62%,#87ceeb);min-height:230px}
+.welcome>.customCover{position:absolute;right:0;bottom:0;width:49%;height:100%;object-fit:contain;object-position:center;background:transparent;cursor:default}
+.welcome .story{width:48%;overflow-wrap:anywhere}
+.welcome h1{font-size:clamp(32px,5.8vw,56px);line-height:1.07;margin:12px 0 18px}
+.welcome .story p{width:100%;line-height:1.35;font-size:clamp(14px,2vw,18px);margin:14px 0 0;color:#304d77}
+.welcome .story strong{font-size:1.08em;color:#132b54}
+.welcome button.pencil{position:absolute;z-index:1;right:12px;top:12px;background:#ffffffce}
+@media(max-width:560px){.welcome>.customCover{width:51%;height:calc(100% - 40px);right:-1%}}
+.welcome>svg{width:46%;right:0;bottom:0;max-height:85%}
 
 </style>
 <header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
@@ -556,11 +563,15 @@ navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" a
 let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start||milestonesStart,next=1
 if(start)while(boda(next)<today())next+=next<12?1:12
 let days=start?Math.round((date(today())-date(start))/86400000):0
-if(page===0)main.innerHTML=`<section>
+if(page===0)main.innerHTML=`<section class=welcome>
+<small>NOSSO CANTINHO</small>
+<button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button>
 ${cover?`<img class=customCover alt="Ilustração do casal" src="${esc(cover)}">`:`<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
 <g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
 <path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>`}
-<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+esc(title(next))+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class="${start?'pencil':'primary'}" aria-label="${start?'Editar casal':'Configurar casal'}" onclick="profile()">${start?pencil:'Configurar casal'}</button></div></section>
+<div class=story><h1>${esc(data.couple)||'Nós dois'}</h1>
+<p><strong>${days} dias juntos</strong><br>Desde ${fmt(start)}</p>
+<p><strong>${esc(title(next))}</strong><br>${fmt(boda(next))}</p></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <div class=row><h2>Últimas lembranças</h2><button class=on onclick="edit()">＋ Momento</button></div>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro.')}`
 if(page===1){
@@ -852,7 +863,7 @@ async function connect(user){
  await sync()
 }
 async function startRK(){
- localAvatar=await readCache('avatar')||'';cover=await readCache('cover')||''
+ localAvatar=await readCache('avatar')||'';cover=await readCache('cover')||bundledCover
  local=await readCache(1)||empty()
  let cached
  try{cached=sb&&(await sb.auth.getSession()).data.session}catch{}
@@ -933,6 +944,7 @@ async function leave(){
   location.reload()
  },'Sair')
 }
+const bundledCover=window.rkBundledCover||''
 let localAvatar='',cover=''
 function profilePicture(){
  return (uid?value('profile:'+uid)?.photos?.[0]:localAvatar)||''
@@ -958,7 +970,7 @@ async function setCover(input){
  }catch{message('Não foi possível salvar a ilustração.')}
 }
 async function resetCover(){
- await persist('cover','');cover='';modal.close();go(0)
+ await persist('cover','');cover=bundledCover;modal.close();go(0)
 }
 function account(){
  form.onsubmit=e=>e.preventDefault()
@@ -973,7 +985,7 @@ function account(){
  <button type=button onclick="modal.close();sync()">Sincronizar agora</button>`}
  <h3>Cópia dos registros</h3><div class=row><button type=button class=on onclick="backup()">Baixar cópia</button><button type=button class=on onclick="restore.click()">Importar cópia</button></div>
  <label class=upload>Ilustração do início neste aparelho<input type=file multiple accept="image/*" onchange="setCover(this)"></label>
- ${cover?'<button type=button onclick="resetCover()">Restaurar ilustração</button>':''}
+ ${cover&&cover!==bundledCover?'<button type=button onclick="resetCover()">Restaurar ilustração</button>':''}
  ${uid?'<p>Os dois podem ver e editar os registros compartilhados. As cápsulas são ocultadas apenas na interface.</p><button type=button onclick="leave()">Sair</button>':''}`
  if(!modal.open)modal.showModal()
 }

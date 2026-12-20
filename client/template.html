@@ -530,11 +530,15 @@ navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" a
 let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start||milestonesStart,next=1
 if(start)while(boda(next)<today())next+=next<12?1:12
 let days=start?Math.round((date(today())-date(start))/86400000):0
-if(page===0)main.innerHTML=`<section>
+if(page===0)main.innerHTML=`<section class=welcome>
+<small>NOSSO CANTINHO</small>
+<button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button>
 ${cover?`<img class=customCover alt="Ilustração do casal" src="${esc(cover)}">`:`<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
 <g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
 <path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>`}
-<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+esc(title(next))+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class="${start?'pencil':'primary'}" aria-label="${start?'Editar casal':'Configurar casal'}" onclick="profile()">${start?pencil:'Configurar casal'}</button></div></section>
+<div class=story><h1>${esc(data.couple)||'Nós dois'}</h1>
+<p><strong>${days} dias juntos</strong><br>Desde ${fmt(start)}</p>
+<p><strong>${esc(title(next))}</strong><br>${fmt(boda(next))}</p></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <div class=row><h2>Últimas lembranças</h2><button class=on onclick="edit()">＋ Momento</button></div>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro.')}`
 if(page===1){

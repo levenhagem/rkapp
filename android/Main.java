@@ -49,6 +49,16 @@ public class Main extends Activity {
             }finally{c.disconnect();}
         }catch(IOException ignored){}
     }
+    byte[] withLocalCover(){
+        try(InputStream cover=getAssets().open("casal.webp")){
+            String src=android.util.Base64.encodeToString(read(cover),android.util.Base64.NO_WRAP);
+            String page=new String(html,StandardCharsets.UTF_8);
+            String init="<script>window.rkBundledCover='data:image/webp;base64,"+src+"';</script>";
+            page=page.replace("<main></main>",init+"<main></main>");
+            page=page.replace("cover=await readCache('cover')||''","cover=await readCache('cover')||window.rkBundledCover");
+            return page.getBytes(StandardCharsets.UTF_8);
+        }catch(IOException e){return html;}
+    }
     void launch(){
         if(started||isDestroyed())return;
         started=true;
@@ -67,7 +77,7 @@ public class Main extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
                 String u=req.getUrl().toString();
-                if(HOME.equals(u))return new WebResourceResponse("text/html","UTF-8",new ByteArrayInputStream(html));
+                if(HOME.equals(u))return new WebResourceResponse("text/html","UTF-8",new ByteArrayInputStream(withLocalCover()));
                 if(u.equals("https://rk.invalid/Urbanist.ttf")){
                     try{return new WebResourceResponse("font/ttf",null,getAssets().open("Urbanist.ttf"));}catch(IOException ignored){}
                 }
