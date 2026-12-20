@@ -1,0 +1,153 @@
+package io.github.levenhagem.rkapp;
+import android.app.Activity;
+import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import org.json.*;
+
+public class Main extends Activity {
+    static final String HOME="https://rk.invalid/index.html";
+    static final String PAGES="https://levenhagem.github.io/rkapp/";
+    WebView web;
+    ValueCallback<Uri[]> chooser;
+    volatile byte[] html;
+    boolean started;
+    OutputStream output;
+
+    static byte[] read(InputStream source) throws IOException {
+        try(InputStream in=source){
+            ByteArrayOutputStream buf=new ByteArrayOutputStream();
+            byte[] block=new byte[8192];
+            int n;
+            while((n=in.read(block))!=-1){
+                if(buf.size()+n>4194304) throw new IOException();
+                buf.write(block,0,n);
+            }
+            return buf.toByteArray();
+        }
+    }
+    void update(){
+        try {
+            HttpURLConnection c=(HttpURLConnection)new URL(PAGES+"?v="+System.currentTimeMillis()).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(7000);
+            c.setUseCaches(false);
+            try{
+                if(c.getResponseCode()!=200)return;
+                byte[] bytes=read(c.getInputStream());
+                String content=new String(bytes,StandardCharsets.UTF_8);
+                if(!content.contains("indexedDB.open('RK'")||!content.contains("</html>"))return;
+                try(FileOutputStream out=openFileOutput("next",MODE_PRIVATE)){out.write(bytes);}
+                if(getFileStreamPath("next").renameTo(getFileStreamPath("current")))
+                    runOnUiThread(()->{if(!started){html=bytes;launch();}});
+            }finally{c.disconnect();}
+        }catch(IOException ignored){}
+    }
+    void launch(){
+        if(started||isDestroyed())return;
+        started=true;
+        web.loadUrl(HOME);
+    }
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xff4169e1);
+        web=new WebView(this);
+        setContentView(web);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
+                String u=req.getUrl().toString();
+                if(HOME.equals(u))return new WebResourceResponse("text/html","UTF-8",new ByteArrayInputStream(html));
+                if(u.equals("https://rk.invalid/Urbanist.ttf")){
+                    try{return new WebResourceResponse("font/ttf",null,getAssets().open("Urbanist.ttf"));}catch(IOException ignored){}
+                }
+                return null;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
+                if(!req.isForMainFrame())return false;
+                Uri u=req.getUrl();
+                if(HOME.equals(u.toString()))return false;
+                if("https".equals(u.getScheme())&&req.hasGesture()){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){notice("Não foi possível abrir o link.");}
+                }
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(chooser!=null)chooser.onReceiveValue(null);
+                chooser=cb;
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+                boolean multi=params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
+                pick.setType(multi?"image/*":"*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);
+                try{startActivityForResult(pick,1);}catch(Exception e){chooser=null;cb.onReceiveValue(null);}
+                return true;
+            }
+        });
+        web.setDownloadListener((url,agent,content,type,len)->{
+            if(!url.startsWith("blob:https://rk.invalid/")||output!=null)return;
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"RK-"+System.currentTimeMillis()+".json"),2);
+        });
+        try{html=read(openFileInput("current"));}
+        catch(IOException e){
+            try{html=read(getAssets().open("index.html"));}catch(IOException ex){finish();return;}
+        }
+        web.postDelayed(this::launch,1200);
+        new Thread(this::update).start();
+    }
+    void notice(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+    void exportChunk(int offset){
+        web.evaluateJavascript("(window.rkCopy||'').slice("+offset+","+(offset+65536)+")",value->{
+            try{
+                String chunk=new JSONArray("["+value+"]").getString(0);
+                if(chunk.isEmpty()){
+                    if(offset==0)throw new IOException();
+                    output.close();output=null;
+                    web.evaluateJavascript("delete window.rkCopy",null);
+                    notice("Cópia salva.");
+                }else{
+                    output.write(android.util.Base64.decode(chunk,0));
+                    exportChunk(offset+chunk.length());
+                }
+            }catch(Exception e){closeOutput();notice("Falha ao salvar cópia.");}
+        });
+    }
+    void closeOutput(){
+        if(output!=null)try{output.close();}catch(IOException ignored){}
+        output=null;
+    }
+    @Override protected void onActivityResult(int code,int result,Intent intent){
+        super.onActivityResult(code,result,intent);
+        if(code==1&&chooser!=null){
+            Uri[] selected=null;
+            if(result==RESULT_OK&&intent!=null){
+                if(intent.getClipData()!=null){
+                    selected=new Uri[intent.getClipData().getItemCount()];
+                    for(int j=0;j<selected.length;j++)selected[j]=intent.getClipData().getItemAt(j).getUri();
+                }else if(intent.getData()!=null)selected=new Uri[]{intent.getData()};
+            }
+            chooser.onReceiveValue(selected);chooser=null;
+        }
+        if(code==2&&result==RESULT_OK&&intent!=null){
+            try{
+                output=getContentResolver().openOutputStream(intent.getData());
+                web.evaluateJavascript("window.rkCopy=btoa(unescape(encodeURIComponent(JSON.stringify(data))));true",v->exportChunk(0));
+            }catch(Exception e){closeOutput();notice("Erro ao criar cópia.");}
+        }
+    }
+    @Override public void onBackPressed(){
+        web.evaluateJavascript("(()=>{if(modal.open)modal.close();else if(page)go(couplePages.includes(page)?4:0);else return false;return true})()",v->{if(!"true".equals(v))finish();});
+    }
+    @Override protected void onDestroy(){closeOutput();web.destroy();super.onDestroy();}
+}
