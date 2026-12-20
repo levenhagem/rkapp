@@ -33,7 +33,6 @@ section.welcome{padding:clamp(18px,4vw,38px);isolation:isolate;background:linear
 .welcome .story h1{letter-spacing:-.015em;word-spacing:.09em;line-height:1.17;margin:15px 0 21px}
 .grid button.marked:not(.twelfth){background:#e5f3ff;color:#234996}
 .grid button.on:not(.twelfth){outline:2px solid #87ceeb;outline-offset:-2px}
-.print .photoNote{font:500 21px/1.12 Caveat,cursive;color:#284576;margin:8px 2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .caption{margin:6px 0 20px}
 main.quiet>*,main.quiet details[open]>aside{animation:none}
 .tiles img[data-album]{aspect-ratio:1}

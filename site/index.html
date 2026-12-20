@@ -183,7 +183,6 @@ section.welcome{padding:clamp(18px,4vw,38px);isolation:isolate;background:linear
 .welcome .story h1{letter-spacing:-.015em;word-spacing:.09em;line-height:1.17;margin:15px 0 21px}
 .grid button.marked:not(.twelfth){background:#e5f3ff;color:#234996}
 .grid button.on:not(.twelfth){outline:2px solid #87ceeb;outline-offset:-2px}
-.print .photoNote{font:500 21px/1.12 Caveat,cursive;color:#284576;margin:8px 2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .caption{margin:6px 0 20px}
 main.quiet>*,main.quiet details[open]>aside{animation:none}
 .tiles img[data-album]{aspect-ratio:1}
@@ -443,7 +442,7 @@ function photoEditor(entries){
    row.querySelector('.on').onclick=()=>adjust(entry,refresh)
    row.lastElementChild.onclick=()=>message('Remover a foto deste registro?',()=>{entries.splice(entries.indexOf(entry),1);refresh()},'Remover')
    const caption=document.createElement('input')
-   caption.placeholder='Legenda secundária (opcional)'
+   caption.placeholder='Título só desta foto (opcional)'
    caption.setAttribute('aria-label','Legenda da foto '+(box.childElementCount/2+1))
    caption.className='caption'
    caption.maxLength=120
@@ -528,6 +527,10 @@ function stars(score){
  const n=[1,2,3,4,5].includes(score)?score:0
  return `<div class=rating role=img aria-label="${n} de 5 estrelas">${'★'.repeat(n)}${'☆'.repeat(5-n)}</div>`
 }
+function photoTitle(item,index){
+ const caption=item.captions?.[index]
+ return typeof caption==='string'&&caption.trim()||item.title
+}
 function carousel(list,tracks=false){
  const cinema=page===10
  const indices=new Map(data.items.map((i,k)=>[i,k]))
@@ -539,7 +542,7 @@ function carousel(list,tracks=false){
  if(tracks)return [`<div class=slide><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
  <div class=record><div class=cover>${photos(i)[0]?`<img alt="Capa do disco" src="${esc(photos(i)[0])}">`:'♫'}</div></div>
  <a class=primary href="${esc(i.url)}" target="_blank" rel="noreferrer">▷ Ouvir</a> ${editBtn}<p>${esc(i.note)}</p></div>`]
- return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(i.title)}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(i.title)}"></div>${i.captions?.[j]?`<div class="photoNote">${esc(i.captions[j])}</div>`:''}<time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`)
+ return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(photoTitle(i,j))}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(photoTitle(i,j))}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`)
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
  return `<div class=reel tabindex=0 aria-label="${cinema?'Filmes':tracks?'Discos':'Fotografias'}" onscroll="updateReel(this)">${slides.join('')}</div>
@@ -567,7 +570,7 @@ function groupAlbum(items){
   const group=groups.at(-1)
   group.first=item.day
   position-=photos(item).length
-  photos(item).forEach((src,j)=>group.pics.push({src,position:position+j,title:item.title}))
+  photos(item).forEach((src,j)=>group.pics.push({src,position:position+j,title:photoTitle(item,j)}))
  }
  if(!groups.length)return ''
  return `<div class=row><h3>Dias juntos</h3><button class=on onclick="periods=!periods;render()">${periods?'Separar por dia':'Juntar dias seguidos'}</button></div>`+groups.map(g=>`
