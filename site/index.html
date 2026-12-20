@@ -1,0 +1,91 @@
+<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>RK · Nosso cantinho</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7f2;color:#402e37;font:16px system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header,main{max-width:1020px;margin:auto;padding:24px}header strong{font: bold 34px Georgia;letter-spacing:-3px;color:#922e49}button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:#f6f1ed;max-width:100%}button{cursor:pointer;background:transparent;font-size:14px;font-weight:600}button:hover,.on{background:#f4e1e3;color:#942942}.primary{background:#922e49;color:white;padding:13px 19px}h1,h2,h3{font:normal 32px Georgia;margin:12px 0}h1{font-size:clamp(36px,6vw,62px);letter-spacing:-2px}h3{font-size:23px}small,label{color:#785f65;font-size:14px}p{line-height:1.6;white-space:pre-wrap}article,section,dialog{border:1px solid #ebdfda;background:white;padding:22px;border-radius:24px;overflow-wrap:anywhere}section{position:relative;background:#f6dbd8;padding:5%;overflow:hidden;border:0;margin-bottom:26px}section svg{position:absolute;width:42%;right:0;bottom:0}section div{position:relative;width:62%}section small{letter-spacing:2px;font-size:11px;font-weight:bold}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin:18px 0}img{width:100%;max-height:55vh;object-fit:contain;border-radius:15px;background:#faf7f2}dialog{width:430px;color:inherit}dialog::backdrop{background:#31202b77}label,input,select,textarea{display:block;width:100%;margin:9px 0}label{margin:18px 0}footer{text-align:center;margin:36px auto;color:#785f65;font-size:13px}.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;margin:16px 0}.grid button{padding:12px 0}.marked{box-shadow:inset 0 -4px #bf6173}summary{cursor:pointer;padding:14px 0;border-top:1px solid #eee}a{color:#922e49}
+@media(max-width:690px){header{flex-wrap:wrap}header,main{padding:14px}nav{order:3;width:100%;gap:0}button{font-size:13px;padding:10px 6px}section div{width:100%}section svg{width:38%}section{padding:22px}section p{width:75%}article{padding:16px}h2{font-size:26px}}
+</style>
+<header><strong>RK ♡</strong><nav></nav><button class=primary onclick="edit()">＋ Registrar</button></header>
+<main></main><dialog><form></form></dialog>
+<footer>Dados salvos só neste navegador<br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer>
+<script>
+const main=document.querySelector('main'),modal=document.querySelector('dialog'),form=document.querySelector('form')
+const tabs=['Início','Calendário','Álbum','Planos','Nós'],types=['Momento','Evento','Plano','Gosto em comum','Boda']
+const names=['Beijinho','Sorvete','Algodão-doce','Pipoca','Chocolate','Pluminha','Purpurina','Pompom','Pirulito','Pintinho','Chiclete','Papel']
+function iso(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,0),String(d.getDate()).padStart(2,0)].join('-')}
+const date=s=>new Date(s+'T12:00:00'),fmt=s=>date(s).toLocaleDateString('pt-BR'),today=()=>iso(new Date())
+let page=0,day=today(),year=0,data={couple:'',start:'',items:[]},db
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+let req=indexedDB.open('RK',1)
+req.onupgradeneeded=()=>req.result.createObjectStore('rk')
+req.onsuccess=()=>{db=req.result;let q=db.transaction('rk').objectStore('rk').get(1);q.onsuccess=()=>{data=q.result||data;render()}}
+req.onerror=()=>alert('Armazenamento indisponível neste navegador.')
+function save(next){
+let tx=db.transaction('rk','readwrite')
+tx.objectStore('rk').put(next,1)
+tx.oncomplete=()=>{data=next;modal.close();render()}
+tx.onabort=()=>alert('Erro ao salvar. Verifique o espaço disponível.')
+}
+function boda(n){
+let d=date(data.start),num=d.getDate()
+d.setDate(1);d.setMonth(d.getMonth()+n)
+d.setDate(Math.min(num,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))
+return iso(d)
+}
+function title(n){return names[n-1]?'Bodas de '+names[n-1]:n+' meses juntos'}
+function cards(list,empty){
+return '<aside>'+(list.length?list.map(i=>`<article>${i.photo?'<img alt="Foto do casal" src="'+esc(i.photo)+'">':''}<div class=row><small>${types[i.kind]} · ${fmt(i.day)}</small><button onclick="edit(${data.items.indexOf(i)})">Editar</button></div><h3>${esc(i.title)}</h3><p>${esc(i.note)}</p>${i.kind===2?`<button class=on onclick="togglePlan(${data.items.indexOf(i)})">${i.done?'✓ Realizado · reabrir':'Marcar como realizado'}</button>`:''}</article>`).join(''):'<article>'+empty+'</article>')+'</aside>'
+}
+function togglePlan(k){save({...data,items:data.items.map((i,j)=>j===k?{...i,done:!i.done}:i)})}
+function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);day=iso(d);render()}
+function render(){
+document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" onclick="page=${k};render()">${t}</button>`).join('')
+let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)),start=data.start,next=1
+if(start)while(boda(next)<today())next++
+let days=start?Math.round((date(today())-date(start))/86400000):0
+if(page===0)main.innerHTML=`<section>
+<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffeecf"/><path fill="#de9293" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#af5367" d="M30 300Q180 290 286 212T440 200V310"/>
+<g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#a63752"/><path d="M130 106Q130 44 173 44T216 106" stroke="#a63752" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffe4cc"/><path d="M171 143v30" stroke="#ffe4cc" stroke-width="12"/></g>
+<path fill="#fff9ef" stroke="#743044" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#932a46" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>
+<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+title(next)+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class=primary onclick="profile()">${start?'Editar casal':'Configurar casal'}</button></div></section>
+<h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
+<h2>Últimas lembranças</h2>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro. <button class=on onclick="edit()">Registrar momento</button>')}`
+if(page===1){
+let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
+if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0)ann=boda(n)}
+while(iso(d).slice(0,7)===day.slice(0,7)){
+let v=iso(d);cells+=`<button class="${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="day='${v}';render()">${d.getDate()}${ann===v?'♡':''}</button>`;d.setDate(d.getDate()+1)}
+main.innerHTML=`<article><div class=row><button onclick="shiftMonth(-1)">←</button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button onclick="shiftMonth(1)">→</button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row>${fmt(day)} ${ann===day?'♡ Bodas':''}<button class=on onclick="edit()">＋ Evento</button></div></article>`+cards(items.filter(i=>i.day===day),'Nenhum registro neste dia.')
+}
+if(page===2)main.innerHTML='<h2>Nosso álbum</h2>'+cards(items.filter(i=>i.photo),'As fotos de todos os registros aparecem aqui. <button class=on onclick="edit()">Adicionar foto</button>')
+if(page===3)main.innerHTML='<h2>Planos a dois</h2>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos? <button class=on onclick="edit()">Criar plano</button>')
+if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=on onclick="profile()">Editar casal</button></div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
+<article><div class=row><h3>Bodas mês a mês</h3>${start?`<button onclick="year=Math.max(0,year-1);render()">←</button> Ano ${year+1} <button onclick="year++;render()">→</button>`:''}</div>${start?Array.from({length:12},(_,j)=>{let n=year*12+j+1,v=boda(n);return `<details ${next===n?'open':''}><summary>${n}º mês · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Registrar comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
+}
+function show(html,submit){
+form.innerHTML='<div class=row><strong>RK ♡</strong><button type=button onclick="modal.close()">Fechar</button></div>'+html+'<button class=primary>Salvar</button>'
+form.onsubmit=e=>{e.preventDefault();submit(new FormData(form))}
+modal.showModal()
+}
+function profile(){
+show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Estamos juntos desde<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start}"></label>`,f=>{year=0;save({...data,couple:f.get('c'),start:f.get('s')})})
+}
+function removeItem(k){if(confirm('Excluir este registro?'))save({...data,items:data.items.filter((_,j)=>j!==k)})}
+function edit(k=-1,kind=[0,1,0,2,3][page],v=page===1?day:today()){
+let i=data.items[k]||{day:v,kind}
+show(`<label>Tipo<select name=t>${types.map((t,j)=>`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
+<label>Título<input name=a required maxlength=120 value="${esc(i.title)}"></label><label>Data<input required type=date name=d value="${i.day}"></label><label>História ou detalhes<textarea name=n>${esc(i.note)}</textarea></label><label>Foto<input type=file name=p accept="image/*"></label>${i.photo?'<label><input type=checkbox name=r>Remover foto</label>':''}${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
+let photo=f.has('r')?'':i.photo,file=f.get('p')
+if(file.size){
+try{let pic=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(pic.width,pic.height))
+canvas.width=pic.width*scale;canvas.height=pic.height*scale;canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);photo=canvas.toDataURL('image/jpeg',.88);pic.close()}catch{return alert('Não foi possível ler a foto.')}}
+let items=data.items.slice()
+items[k<0?items.length:k]={...i,photo,kind:+f.get('t'),day:f.get('d'),title:f.get('a'),note:f.get('n')}
+save({...data,items})
+})
+}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='RK-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+restore.onchange=async e=>{
+try{let b=JSON.parse(await e.target.files[0].text()),valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(date(s))===s
+if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
+if(confirm('Substituir todos os registros locais pelos desta cópia?'))save(b)
+}catch{alert('Cópia inválida.')}e.target.value=''}
+</script></html>
