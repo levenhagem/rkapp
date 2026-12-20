@@ -23,3 +23,10 @@ section.welcome{padding:clamp(18px,4vw,38px);isolation:isolate;background:linear
 .welcome button.pencil{position:absolute;z-index:1;right:12px;top:12px;background:#ffffffce}
 @media(max-width:560px){.welcome>.customCover{width:51%;height:calc(100% - 40px);right:-1%}}
 .welcome>svg{width:46%;right:0;bottom:0;max-height:85%}
+.loveMark{width:1.24em;height:1.12em;vertical-align:-.18em;margin-right:5px}
+.milestone summary:has(+ *){line-height:1.5}
+.milestone:has(>.pencil[hidden]) summary{padding-right:0}
+.welcome .story time{white-space:nowrap}
+.welcome .story p{margin-top:12px}
+.welcome>.customCover{height:100%}
+.controls output{font-size:14px;color:#465f83}

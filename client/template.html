@@ -59,8 +59,8 @@ header{justify-content:center;padding:12px}body:before{height:66px}
 .upload:focus-within{outline:2px solid royalblue}
 .year{width:auto;color:#2346a1;background:#e1efff;font-weight:bold;padding:9px}
 summary{list-style:none}summary::-webkit-details-marker{display:none}
-summary:before{content:'♡';color:royalblue;margin-right:8px}
-details[open]>summary:before{content:'♥'}
+
+
 .reel{--w:min(78vw,365px);display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:24px calc((100% - var(--w))/2);scrollbar-width:none}
 .reel::-webkit-scrollbar{display:none}
 .slide{flex:0 0 var(--w);min-width:0;scroll-snap-align:center;scroll-snap-stop:always;text-align:center;overflow-wrap:anywhere}
@@ -185,6 +185,9 @@ tx.objectStore('rk').put(next,1)
 tx.oncomplete=()=>{local=data=next;modal.close();render()}
 tx.onabort=()=>message('Erro ao salvar. Verifique o espaço disponível.')
 }
+let editingUs=false
+const firstMeeting='2026-01-12'
+const loveMark='<svg class="loveMark" viewBox="0 0 28 25" aria-hidden="true"><path fill="#87ceeb" d="M16 24C-4 10 13 0 16 9 24-2 36 12 16 24Z"/><path fill="#4169e1" stroke="white" stroke-width="1.4" d="M11 21C-9 8 5-5 11 5 17-5 32 8 11 21Z"/></svg>'
 const milestonesStart='2026-06-12'
 function boda(n){
 let d=date(milestonesStart),num=d.getDate()
@@ -225,9 +228,9 @@ return '<aside>'+(list.length?list.map(i=>{
  if(locked(i))return `<article><small>Cápsula do tempo</small><h3>${esc(i.title)}</h3>Abre em ${fmt(i.day)}<button class=on onclick="removeItem(${k})">Excluir</button></article>`
  return `<article>
  ${photos(i).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
- <div class=row><small>${uid&&i.by?esc(person(i.by))+" · ":""}${types[i.kind]}${page===1?"":" · "+fmt(i.day)} ${esc(i.time)}</small><button class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button></div>
+ <div class=row><small>${page===1?esc(i.time):fmt(i.day)}</small><button ${page===4&&!editingUs?'hidden':''} class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button></div>
  <h3>${esc(i.title)}</h3>${i.kind===9?ratings(i):''}<p>${esc(i.note)}</p>
- ${i.place?`<button class=on onclick="mapAt(${k})">${icon(7)}${esc(i.place)}</button><div id="map${k}"></div><a target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.place)}">Abrir no Google Maps ↗</a>`:''}
+ ${i.place?`<button class=on onclick="mapAt(${k})">${icon(7)}${esc(i.place)}</button><div id="map${k}"></div>`:''}
  ${music(i.url)?`<a target="_blank" rel="noreferrer" href="${esc(i.url)}">♫ Ouvir música ↗</a>`:''}
  ${i.kind===2?`<button class=on onclick="togglePlan(${k})">${i.done?'✓ Realizado · reabrir':'Marcar como realizado'}</button>`:''}</article>`
 }).join(''):'<article>'+empty+'</article>')+'</aside>'
@@ -257,7 +260,7 @@ function dayCard(index=0,tab=0){
 }
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);if(iso(d)<'2026-01-01')return;day=iso(d);render()}
 const couplePages=[5,6,7,8,10,3]
-function go(k){if(viewer.open){viewer.close();return}page=k;render();scrollTo(0,0)}
+function go(k){if(viewer.open){viewer.close();return}editingUs=false;page=k;render();scrollTo(0,0)}
 const panel=document.querySelector('#panel'),viewer=document.querySelector('#viewer')
 function message(text,action,yes='Confirmar'){
  panel.innerHTML=`<h3>RK ♡</h3><p>${esc(text)}</p><div class=row>${action?'<button onclick="panel.close()">Cancelar</button>':''}<button class=primary>${action?yes:'Entendi'}</button></div>`
@@ -463,12 +466,7 @@ function updateReel(el){
  const index=Math.round(el.scrollLeft/step)
  const controls=el.nextElementSibling
  controls.querySelector('output').textContent=(index+1)+' / '+el.children.length
- controls.firstElementChild.disabled=index===0
- controls.lastElementChild.disabled=index===el.children.length-1
-}
-function moveReel(button,dir){
- const el=button.parentElement.previousElementSibling
- el.scrollBy({left:dir*(el.children[0].offsetWidth+20)})
+ 
 }
 function stars(score){
  const n=[1,2,3,4,5].includes(score)?score:0
@@ -477,7 +475,7 @@ function stars(score){
 function carousel(list,tracks=false){
  const cinema=page===10
  const slides=list.flatMap(i=>{
- const k=data.items.indexOf(i),editBtn=`<button class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button>`
+ const k=data.items.indexOf(i),editBtn=`<button ${page===4&&!editingUs?'hidden':''} class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button>`
  if(cinema)return [`<div class="slide movie"><h3>${esc(i.title)}</h3><small>${fmt(i.day)}</small>
  <div class=poster>${photos(i)[0]?`<img alt="Pôster de ${esc(i.title)}" src="${esc(photos(i)[0])}">`:icon(10)}</div>
  <div class=row><div><small>Nossa avaliação</small>${ratings(i)}</div>${editBtn}</div><p>${esc(i.note)}</p></div>`]
@@ -488,7 +486,7 @@ function carousel(list,tracks=false){
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
  return `<div class=reel tabindex=0 aria-label="${cinema?'Filmes':tracks?'Discos':'Fotografias'}" onscroll="updateReel(this)">${slides.join('')}</div>
- <div class="row controls" ${slides.length===1?'hidden':''}><button disabled aria-label="Anterior" onclick="moveReel(this,-1)">‹</button><output>1 / ${slides.length}</output><button aria-label="Próximo" onclick="moveReel(this,1)">›</button></div>`
+ <div class="row controls" ${slides.length===1?'hidden':''}><output>1 / ${slides.length}</output></div>`
 }
 const activeShapes={
  0:'M2 11 12 2l10 9h-2v10h-6v-7h-4v7H4V11Z',
@@ -503,7 +501,7 @@ function navIcon(k,active){
 let periods=true
 function groupAlbum(items){
  const groups=[]
- let position=0
+ let position=items.reduce((n,i)=>n+(locked(i)?0:photos(i).length),0)
  for(const item of items){
   if(locked(item)||!photos(item).length)continue
   const last=groups.at(-1)
@@ -511,7 +509,8 @@ function groupAlbum(items){
   if(gap>(periods?1:0))groups.push({first:item.day,last:item.day,pics:[]})
   const group=groups.at(-1)
   group.first=item.day
-  for(const src of photos(item))group.pics.push({src,position:position++,title:item.title})
+  position-=photos(item).length
+  photos(item).forEach((src,j)=>group.pics.push({src,position:position+j,title:item.title}))
  }
  if(!groups.length)return ''
  return `<div class=row><h3>Dias juntos</h3><button class=on onclick="periods=!periods;render()">${periods?'Separar por dia':'Juntar dias seguidos'}</button></div>`+groups.map(g=>`
@@ -527,33 +526,31 @@ function jumpPhoto(position){
 function render(){
 const active=couplePages.includes(page)?4:page
 navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" aria-current="${active===k?'page':'false'}" onclick="go(${k})">${navIcon(k,active)}${tabs[k]}</button>`).join('')
-let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start||milestonesStart,next=1
+let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=(!data.start||data.start===milestonesStart)?firstMeeting:data.start,next=1
 if(start)while(boda(next)<today())next+=next<12?1:12
 let days=start?Math.round((date(today())-date(start))/86400000):0
 if(page===0)main.innerHTML=`<section class=welcome>
 <small>NOSSO CANTINHO</small>
-<button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button>
-${cover?`<img class=customCover alt="Ilustração do casal" src="${esc(cover)}">`:`<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
-<g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
-<path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>`}
+<img class=customCover alt="Ilustração do casal" src="${esc(cover)}">
 <div class=story><h1>${esc(data.couple)||'Nós dois'}</h1>
-<p><strong>${days} dias juntos</strong><br>Desde ${fmt(start)}</p>
-<p><strong>${esc(title(next))}</strong><br>${fmt(boda(next))}</p></div></section>
+<p><strong>${days} dias</strong><br>Nos conhecemos em <time>${fmt(start)}</time></p>
+<p><strong>${loveMark}${esc(title(next))}</strong><br>${fmt(boda(next))}</p></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <div class=row><h2>Últimas lembranças</h2><button class=on onclick="edit()">＋ Momento</button></div>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro.')}`
 if(page===1){
 if(day<'2026-01-01')day='2026-01-01'
 let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
-let anniversary=0;if(start){let s=date(milestonesStart),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0&&(n<=12||n%12===0)){ann=boda(n);anniversary=n}}
+let anniversary=0;if(start){let s=date(milestonesStart),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>=0&&(n<=12||n%12===0)){ann=boda(n);anniversary=n}}
 while(iso(d).slice(0,7)===day.slice(0,7)){
 let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
-main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ '+esc(title(anniversary)):''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
+main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?loveMark+(anniversary?esc(title(anniversary)):'Início do namoro'):day===start?loveMark+'Nos conhecemos':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
-if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))+groupAlbum(items)
+if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)).reverse())+groupAlbum(items)
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
-if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button></div>
+if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class="${editingUs?'on':'pencil'}" aria-label="${editingUs?'Concluir':'Editar casal'}" onclick="editingUs=!editingUs;render()">${editingUs?'Concluir':pencil}</button></div>
+${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontro</button>':''}
 <div class="shortcuts">${couplePages.map(k=>`<button onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')}</div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
-<article><div class=row><h3>Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${year===0?'<p class=period>12/06/2026 a 12/06/2027</p>':''}${start?Array.from({length:year===0?12:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<div class=milestone><details ${next===n?'open':''}><summary>${year===0?n+"º mês":(year+1)+"º ano"}<br><strong>${esc(title(n))}</strong><br><small>${fmt(v)}</small></summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details><button class=pencil aria-label="Editar boda de ${fmt(v)}" onclick="renameBoda(${n})">${pencil}</button></div>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
+<article><div class=row><h3>${loveMark}Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${year===0?'<p class=period>12/06/2026 a 12/06/2027</p>':''}${start?Array.from({length:year===0?12:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<div class=milestone><details ${next===n?'open':''}><summary>${loveMark}${year===0?n+"º mês":(year+1)+"º ano"}<br><strong>${esc(title(n))}</strong><br><small>${fmt(v)}</small></summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details><button ${editingUs?'':'hidden'} class=pencil aria-label="Editar boda de ${fmt(v)}" onclick="renameBoda(${n})">${pencil}</button></div>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
  const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]
@@ -570,14 +567,14 @@ form.onsubmit=e=>{e.preventDefault();if(validate())submit(new FormData(form))}
 modal.showModal()
 }
 function profile(){
-show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Estamos juntos desde<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start||milestonesStart}"></label>`,f=>{year=0;save({...data,couple:f.get('c'),start:f.get('s')})})
+show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Nos conhecemos em<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start&&data.start!==milestonesStart?data.start:firstMeeting}"></label>`,f=>{save({...data,couple:f.get('c'),start:f.get('s')})})
 }
 function removeItem(k){message('Excluir este registro?',()=>save({...data,items:data.items.filter((_,j)=>j!==k)}),'Excluir')}
 function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const i=data.items[k]||{day:v,kind}
  const entries=photos(i).map((src,j)=>({src,crop:i.crops?.[j]}))
  if(locked(i))return
- show(`<label ${i.kind>=8?'hidden':''}>Tipo<select name=t>${types.map((t,j)=>j>=8&&i.kind!==j?'':`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
+ show(`<h3 id=editHeading></h3><label ${k>=0||i.kind>=8?'hidden':''}>Tipo<select name=t>${types.map((t,j)=>j>=8&&i.kind!==j?'':`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
  <label><span id=titleText>Título</span><input name=a required maxlength=120 value="${esc(i.title)}"></label>
  <div class=row><label><span id=dateLabel>Data</span><input required type=date name=d value="${i.day}"></label>
  <label id=hour>Hora<input type=time name=time value="${esc(i.time)}"></label></div>
@@ -590,7 +587,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  <div id=thumbnails></div>
  </div><small id=warning>A mensagem e as fotos ficam ocultas até a data escolhida. A cópia de segurança contém o conteúdo sem criptografia.</small>
  ${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
- const t=i.kind===8?8:+f.get('t')
+ const t=k>=0?i.kind:+f.get('t')
  if(page===2&&k<0&&!entries.length)return message('Escolha uma foto para o álbum.')
  const items=data.items.slice()
  items[k<0?items.length:k]={id:i.id,letter:i.letter,crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
@@ -600,13 +597,14 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const fields=form.elements
  function sync(){
  const t=+fields.t.value
+ form.querySelector('#editHeading').textContent=(k>=0?'Editar ':'Adicionar ')+types[t].toLowerCase()
  for(const [name,visible,required] of [['artist',[0,1,4,6].includes(t),t===6],['place',[0,1,2,4,7].includes(t),t===7],['url',[0,1,4,6].includes(t),t===6],['time',t===1,false]]){
  const el=fields[name];el.disabled=!visible;el.required=required;el.parentElement.hidden=!visible
  }
  form.querySelector('#warning').hidden=t!==5
- form.querySelector('#dateLabel').textContent=t===9?'Assistimos em':t===5?'Abrir em':'Data'
- form.querySelector('#description').textContent=t===9?'Nosso comentário (opcional)':t===5?'Carta para o futuro':t===8?'Recadinho':'Descrição'
- form.querySelector('#titleText').textContent=t===9?'Nome do filme':t===6?'Nome da música':t===8?'Assunto':'Título'
+ form.querySelector('#dateLabel').textContent=t===9?'Assistimos em':t===5?'Abrir em':t===0?'Data do momento':'Data'
+ form.querySelector('#description').textContent=t===9?'Nosso comentário (opcional)':t===5?'Carta para o futuro':t===8?'Recadinho':t===0?'História do momento':t===6?'Por que essa música?':'Descrição'
+ form.querySelector('#titleText').textContent=t===9?'Nome do filme':t===6?'Nome da música':t===8?'Assunto':t===7?'Nome do lugar':t===2?'Nome do plano':t===3?'Gostamos de…':'Título'
  fields.p.disabled=t===8
  fields.a.classList.toggle('hand',t===8)
  fields.d.classList.toggle('hand',t===8)

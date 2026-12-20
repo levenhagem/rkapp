@@ -280,7 +280,7 @@ async function leave(){
   location.reload()
  },'Sair')
 }
-const bundledCover=window.rkBundledCover||''
+const bundledCover='__RK_COVER__'
 let localAvatar='',cover=''
 function profilePicture(){
  return (uid?value('profile:'+uid)?.photos?.[0]:localAvatar)||''
