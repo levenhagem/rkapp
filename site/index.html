@@ -34,10 +34,13 @@ nav{
 }
 nav .icon{display:block;margin:0 auto 4px}
 nav button{min-height:46px;padding:6px 0}
-@media(min-width:840px){nav{grid-template-columns:repeat(10,minmax(0,108px));justify-content:center}}
+@media(min-width:840px){nav{grid-template-columns:repeat(5,minmax(0,165px));justify-content:center}}
 @media(max-width:350px){nav button{font-size:11px}}
 body{padding-bottom:var(--bar,140px)}
 html{scroll-padding-bottom:var(--bar,140px)}
+.shortcuts{display:grid;grid-template-columns:repeat(5,1fr);background:white;border:1px solid #dce8fa;border-radius:20px;margin:14px 0 26px;padding:10px 2px}
+.shortcuts button{padding:8px 0;font-size:clamp(11px,3.4vw,15px)}
+.shortcuts .icon{display:block;margin:0 auto 7px;background:#e1efff;color:#244db9;border-radius:14px;width:42px;height:42px;padding:10px}
 </style>
 <header><strong>RK ♡</strong><button class=primary onclick="edit()"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Registrar</button></header>
 <main></main><dialog><form></form></dialog>
@@ -100,8 +103,11 @@ return '<aside>'+(list.length?list.map(i=>{
 }
 function togglePlan(k){save({...data,items:data.items.map((i,j)=>j===k?{...i,done:!i.done}:i)})}
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);day=iso(d);render()}
+const couplePages=[5,6,7,8,3]
+function go(k){page=k;render();scrollTo(0,0)}
 function render(){
-document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" aria-current="${page===k?'page':'false'}" onclick="page=${k};render();scrollTo(0,0)">${icon(k)}${t}</button>`).join('')
+const active=couplePages.includes(page)?4:page
+navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" aria-current="${active===k?'page':'false'}" onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')
 let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start,next=1
 if(start)while(boda(next)<today())next++
 let days=start?Math.round((date(today())-date(start))/86400000):0
@@ -121,7 +127,8 @@ main.innerHTML=`<article><div class=row><button onclick="shiftMonth(-1)">←</bu
 }
 if(page===2)main.innerHTML='<h2>Nosso álbum</h2>'+cards(items.filter(i=>photos(i).length&&!locked(i)),'As fotos de todos os registros aparecem aqui. <button class=on onclick="edit()">Adicionar foto</button>')
 if(page===3)main.innerHTML='<h2>Planos a dois</h2>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos? <button class=on onclick="edit()">Criar plano</button>')
-if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=on onclick="profile()">Editar casal</button></div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
+if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=on onclick="profile()">Editar casal</button></div>
+<div class="shortcuts">${couplePages.map(k=>`<button onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')}</div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
 <article><div class=row><h3>Bodas mês a mês</h3>${start?`<button onclick="year=Math.max(0,year-1);render()">←</button> Ano ${year+1} <button onclick="year++;render()">→</button>`:''}</div>${start?Array.from({length:12},(_,j)=>{let n=year*12+j+1,v=boda(n);return `<details ${next===n?'open':''}><summary>${n}º mês · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Registrar comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
@@ -129,6 +136,7 @@ if(page>=5){
  const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
  main.innerHTML=`<h2>${['Linha do tempo','Cápsula do tempo','Mapa dos nossos lugares','Nossa playlist','Mural de recadinhos'][n]}</h2><p>${hints[n]}</p><button class=primary onclick="edit()">＋ ${['Momento','Cápsula','Lugar','Música','Recadinho'][n]}</button><div class="${n===0?'history':''}">${cards(lists[n],'Nenhum registro por aqui ainda.')}</div>`
 }
+if(couplePages.includes(page))main.insertAdjacentHTML('afterbegin','<button class="on" onclick="go(4)">← Voltar para Nós</button>')
 }
 function show(html,submit){
 form.innerHTML='<div class=row><strong>RK ♡</strong><button type=button onclick="modal.close()">Fechar</button></div>'+html+'<button class=primary>Salvar</button>'
