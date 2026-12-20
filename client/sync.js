@@ -1,0 +1,304 @@
+const sb=window.supabase?.createClient('https://rmwbyxyydrdnclwtxupw.supabase.co','sb_publishable_XdISawIPy0Ur1tJdhHLVQg_Xyv_D4oH',{auth:{detectSessionInUrl:false,storageKey:'rk-couple-v1'}})
+const empty=()=>({couple:'',start:'',items:[]})
+let uid='',rows={},people=[],local,connected=false,busy=false,again=false,epoch=0,stream,notice='',saveTail=Promise.resolve()
+const uuid=()=>crypto.randomUUID()
+const cloudBtn=document.querySelector('#cloudBtn')
+const cacheKey=()=>uid?'pair:'+uid:1
+function readCache(key){
+ return new Promise((resolve,reject)=>{
+ const q=db.transaction('rk').objectStore('rk').get(key)
+ q.onsuccess=()=>resolve(q.result)
+ q.onerror=()=>reject(q.error)
+ })
+}
+function persist(key,value){
+ const job=saveTail.then(()=>new Promise((ok,fail)=>{
+ const tx=db.transaction('rk','readwrite')
+ tx.objectStore('rk').put(value,key)
+ tx.oncomplete=ok
+ tx.onabort=()=>fail(tx.error)
+ }))
+ saveTail=job.catch(()=>{})
+ return job
+}
+function syncStatus(){
+ const dirty=Object.values(rows).filter(r=>r.dirty).length
+ const label=!uid?'Só neste aparelho':notice||(!navigator.onLine?'Offline':busy?'Sincronizando…':dirty?'Aguardando envio':connected?'Sincronizado':'Conectando…')
+ cloudBtn.textContent=uid?'♡ '+label:'Conectar casal'
+ document.querySelector('#cloudLabel').textContent=label+(dirty?' · '+dirty+' pendente(s)':'')
+}
+function value(id){return rows[id]?.doc}
+function person(id){return people.find(p=>p.id===id)?.name||'Pessoa do casal'}
+function display(){
+ const info=value('couple')||{}
+ const items=Object.entries(rows).filter(([id,r])=>r.doc&&id!=='couple'&&!id.includes(':')).map(([id,r])=>{
+ const item={...r.doc,id,by:r.author}
+ if(item.kind===9){
+ const scores=people.map(p=>value('rating:'+id+':'+p.id)?.score).filter(n=>[1,2,3,4,5].includes(n))
+ if(scores.length)item.score=scores.reduce((a,b)=>a+b,0)/scores.length
+ }
+ return item
+ })
+ data={start:info.start||'',couple:info.couple||'',items}
+}
+function stage(target,id,doc){
+ const old=target[id]
+ target[id]={author:old?.author||uid,base:old?.base||null,dirty:uuid(),doc}
+}
+function enqueue(target,item){
+ const {id,by,...doc}=item
+ stage(target,id,doc)
+}
+async function savePair(next){
+ const target={...rows}
+ if(next.start!==data.start||next.couple!==data.couple)stage(target,'couple',{start:next.start,couple:next.couple})
+ const kept=new Set()
+ for(const item of next.items){
+  if(!item.id)item.id=uuid()
+  kept.add(item.id)
+  if(!data.items.includes(item)){
+   enqueue(target,item)
+   if(item.kind===9)stage(target,'rating:'+item.id+':'+uid,{score:item.score})
+  }
+ }
+ for(const item of data.items)if(!kept.has(item.id))stage(target,item.id,null)
+ await commitLocal(target)
+}
+async function commitLocal(target){
+ epoch++
+ const key=cacheKey()
+ const prior=rows
+ rows=target
+ try{await persist(key,{rows:target,people})}
+ catch{rows=prior;message('Sem espaço local. Libere espaço antes de tentar de novo.');return}
+ if(key!==cacheKey())return
+ display();modal.close();render();syncStatus();sync();return true
+}
+function result(res){if(res.error)throw res.error;return res.data}
+const sentMedia=new Set()
+const bucket=sb?.storage.from('rk')
+async function media(src){
+ if(!src)return null
+ const blob=await (await fetch(src)).blob()
+ const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())
+ const key=uid+'/'+Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')+'.jpg'
+ if(sentMedia.has(key))return key
+ const upload=await bucket.upload(key,blob,{contentType:'image/jpeg'})
+ if(upload.error&&upload.error.statusCode!=409&&!/already exists/i.test(upload.error.message))throw upload.error
+ sentMedia.add(key)
+ return key
+}
+async function pack(doc){
+ if(!doc)return null
+ const packed={...doc}
+ delete packed.photo
+ if(doc.photo||doc.photos){
+  packed.photos=[]
+  for(const src of photos(doc))packed.photos.push(await media(src))
+ }
+ if(doc.letter)packed.letter=await media(doc.letter)
+ return packed
+}
+async function unpack(doc,id){
+ if(!doc)return null
+ if(!id.includes(':')&&id!=='couple'&&(!Number.isInteger(doc.kind)||!types[doc.kind]||typeof doc.title!=='string'||typeof doc.note!=='string'||!/^\d{4}-\d\d-\d\d$/.test(doc.day)))throw Error('invalid')
+ if(id==='couple'&&doc.start&&(!/^\d{4}-\d\d-\d\d$/.test(doc.start)||doc.start<'1900-01-01'||doc.start>today()||iso(date(doc.start))!==doc.start))throw Error('invalid')
+ async function fetchPhoto(path){
+  if(!/^[0-9a-f-]{36}\/[0-9a-f]{64}\.jpg$/.test(path))throw Error('invalid')
+  const blob=result(await bucket.download(path))
+  return new Promise((ok,fail)=>{
+   const reader=new FileReader()
+   reader.onload=()=>ok('data:image/jpeg;base64,'+reader.result.split(',')[1])
+   reader.onerror=fail
+   reader.readAsDataURL(blob)
+  })
+ }
+ const copy={...doc}
+ delete copy.photo
+ if(doc.photos)copy.photos=await Promise.all(doc.photos.map(fetchPhoto))
+ if(doc.letter)copy.letter=await fetchPhoto(doc.letter)
+ return copy
+}
+function alertNote(){
+ const toast=document.querySelector('#rkToast')
+ toast.hidden=false
+ setTimeout(()=>toast.hidden=true,5500)
+}
+async function sync(){
+ if(!uid||!sb)return
+ if(busy){again=true;return}
+ if(!navigator.onLine){syncStatus();return}
+ busy=true;notice='';syncStatus()
+ const mark=epoch,key=cacheKey()
+ try{
+  const members=result(await sb.from('rk_members').select('*').order('slot'))
+  if(!members.some(p=>p.id===uid))throw Error('membership')
+  const target={...rows}
+  const remote=[]
+  for(let offset=0;;offset+=250){
+   const batch=result(await sb.from('rk_records').select('*').order('id').range(offset,offset+249))
+   remote.push(...batch)
+   if(batch.length<250)break
+  }
+  if(mark!==epoch)return
+  let changed=JSON.stringify(people)!==JSON.stringify(members),note=false,conflict=false
+  for(const r of remote){
+   const old=target[r.id]
+   if(old?.base===r.version)continue
+   if(old?.dirty===r.version){
+    target[r.id]={...old,dirty:null,base:r.version};changed=true;continue
+   }
+   if(old?.dirty){
+    if(old.doc&&!r.id.includes(':')&&r.id!=='couple'){
+     stage(target,uuid(),{...old.doc,title:old.doc.title+' (cópia offline)'})
+     conflict=true
+    }else if(old.doc){
+     target[r.id]={...old,base:r.version}
+     continue
+    }else conflict=true
+   }
+   if(connected&&!old&&r.payload?.kind===8&&r.author!==uid)note=true
+   target[r.id]={doc:await unpack(r.payload,r.id),base:r.version,author:r.author}
+   changed=true
+  }
+  for(const [id,r] of Object.entries(target)){
+   if(!r.dirty)continue
+   if(mark!==epoch)return
+   const doc=await pack(r.doc)
+   if(mark!==epoch)return
+   const accepted=result(await sb.rpc('rk_write',{rid:id,doc,expected:r.base,stamp:r.dirty}))
+   if(!accepted){again=true;continue}
+   target[id]={...r,base:r.dirty,dirty:null};changed=true
+  }
+  if(mark!==epoch)return
+  if(changed){
+   if(modal.open||viewer.open||panel.open){notice='Atualização pendente';return}
+   await persist(key,{rows:target,people:members})
+   if(mark!==epoch)return
+   rows=target;people=members;display();render()
+   if(note)alertNote()
+   if(conflict)message('Houve duas alterações no mesmo registro. Confira a versão compartilhada e as cópias offline.')
+  }
+  connected=true
+ }catch(err){
+  notice=err.status===401||err.code==='PGRST301'?'Entre novamente':'Sincronização pendente'
+ }finally{
+  busy=false;syncStatus()
+  if(again){again=false;setTimeout(sync,500)}
+ }
+}
+async function connect(user){
+ uid=user.id;epoch++
+ const saved=await readCache(cacheKey())
+ rows=saved?.rows||{};people=saved?.people||[]
+ display();render();syncStatus()
+ stream=sb.channel('rk-live').on('postgres_changes',{event:'*',schema:'public',table:'rk_records'},sync)
+ .on('postgres_changes',{event:'*',schema:'public',table:'rk_members'},sync).subscribe(state=>{if(state==='SUBSCRIBED')sync()})
+ await sync()
+}
+async function startRK(){
+ local=await readCache(1)||empty()
+ let cached
+ try{cached=sb&&(await sb.auth.getSession()).data.session}catch{}
+ if(cached)await connect(cached.user)
+ else{data=local;render();syncStatus()}
+ cloudBtn.disabled=false
+}
+addEventListener('online',sync)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+setInterval(()=>{if(!document.hidden)sync()},30000)
+for(const dialog of [modal,viewer,panel])dialog.addEventListener('close',()=>{if(notice==='Atualização pendente')sync()})
+function authentication(register=false){
+ show(`<h3>${register?'Ativar minha conta':'Entrar no RK'}</h3>
+ <p>${register?'Cada pessoa cria seu próprio usuário. Guarde seu usuário e sua senha. Não há recuperação por e-mail.':'Entre para ver o espaço compartilhado.'}</p>
+ ${register?'<label>Seu nome<input required name=name maxlength=40></label><label>Código de ativação ou convite<input required name=token autocapitalize=none autocomplete=off></label>':''}
+ <label>Usuário<input name=login required autocomplete=username autocapitalize=none placeholder="Letras, números e _"></label>
+ <label>Senha<input type=password required name=password autocomplete="${register?'new-password':'current-password'}" placeholder="Mínimo de 10 caracteres"></label>
+ <button type=button class=on onclick="authentication(${!register})">${register?'Já tenho conta':'Criar conta com código'}</button>`,async f=>{
+ const login=f.get('login').trim().toLowerCase(),password=f.get('password')
+ if(!/^[a-z0-9_]{4,30}$/.test(login)||password.length<10||new TextEncoder().encode(password).length>72)return message('Use um usuário de 4 a 30 letras sem acentos, números ou _. A senha precisa ter pelo menos 10 caracteres e até 72 bytes.')
+ const btn=form.querySelector('.primary')
+ btn.disabled=true;btn.textContent='Aguarde…'
+ try{
+  if(register){
+   const check=result(await sb.functions.invoke('rk-register',{body:{token:f.get('token').trim().toLowerCase(),login,password,name:f.get('name')}}))
+   if(!check.ok)return message('Confira o código, o prazo do convite e se o usuário já existe.')
+  }
+  const session=result(await sb.auth.signInWithPassword({email:login+'@rk.invalid',password}))
+  modal.close();page=0
+  await connect(session.user)
+  account()
+ }catch{message('Não foi possível entrar. Confira sua conexão, usuário e senha. Se você já se cadastrou, tente Entrar.')}
+ finally{btn.disabled=false;btn.textContent=register?'Ativar conta':'Entrar'}
+ })
+ form.querySelector('.primary').textContent=register?'Ativar conta':'Entrar'
+}
+function importLocal(source=local){
+ if(!connected)return message('Conecte-se antes de importar.')
+ message('Compartilhar os registros desta cópia, incluindo fotos e cartas, com o casal? Os dados atuais serão mantidos. Importações repetidas podem duplicar registros.',async()=>{
+ const target={...rows}
+ if(source===local&&local.sharedWith===uid)return message('Os dados locais já foram compartilhados. Para adicionar outros registros, importe uma cópia.')
+ if(!value('couple')&&source.start)stage(target,'couple',{start:source.start,couple:source.couple})
+ for(const i of source.items){
+  const id=uuid()
+  enqueue(target,{...i,id})
+  if(i.kind===9)stage(target,'rating:'+id+':'+uid,{score:i.score})
+ }
+ const saved=await commitLocal(target)
+ if(saved&&source===local){
+  local={...local,sharedWith:uid}
+  await persist(1,local)
+ }
+ },'Compartilhar')
+}
+async function invite(){
+ try{
+  const code=result(await sb.rpc('rk_invite'))
+  if(!code)return message('O casal já tem duas contas.')
+  panel.innerHTML=`<h3>Convite do casal</h3><p>Compartilhe somente com seu par. Válido uma vez por 24 horas. Um novo convite substitui este.</p><input readonly value="${esc(code)}" onclick="this.select()"><div class=row><button onclick="panel.close()">Fechar</button><button class=primary>Copiar</button></div>`
+  panel.querySelector('.primary').onclick=async e=>{
+   panel.querySelector('input').select()
+   try{await navigator.clipboard.writeText(code);e.target.textContent='Copiado'}catch{document.execCommand('copy')}
+  }
+  panel.showModal()
+ }catch{message('Não foi possível criar um convite. Tente novamente com internet.')}
+}
+async function leave(){
+ if(Object.values(rows).some(r=>r.dirty))return message('Aguarde o envio dos registros pendentes antes de sair.')
+ message('Sair da conta? O app voltará aos registros locais deste dispositivo.',async()=>{
+  epoch++
+  await sb.removeChannel(stream)
+  const out=await sb.auth.signOut({scope:'local'})
+  if(out.error){message('Falha ao sair. Verifique sua conexão.');return}
+  await persist(cacheKey(),null)
+  location.reload()
+ },'Sair')
+}
+function account(){
+ if(!uid)return authentication()
+ form.onsubmit=e=>e.preventDefault()
+ form.innerHTML=`<div class=row><h3>Nosso espaço</h3><button type=button onclick="modal.close()">Fechar</button></div>
+ <p>${esc(document.querySelector('#cloudLabel').textContent)}</p>
+ ${people.map(p=>`<div class=member>${value('profile:'+p.id)?.photos?.[0]?`<img src="${esc(value('profile:'+p.id).photos[0])}" alt="Perfil">`:'♡'} ${esc(p.name)}${p.id===uid?' · você':''}</div>`).join('')}
+ <label class=upload>Minha foto de perfil<input type=file multiple accept="image/*" onchange="avatar(this)"></label>
+ ${people.length===1&&people[0].slot===1?'<button type=button class=primary onclick="invite()">Gerar convite</button>':''}
+ ${(local.items.length||local.start)&&local.sharedWith!==uid?`<button type=button class=on onclick="importLocal()">Compartilhar dados locais (${local.items.length})</button>`:''}
+ <p>O casal pode ver e editar os registros compartilhados. As cartas e fotos ficam no espaço privado. As cápsulas são ocultadas apenas na interface.</p>
+ <button type=button onclick="modal.close();sync()">Sincronizar agora</button><button type=button onclick="leave()">Sair</button>`
+ if(!modal.open)modal.showModal()
+}
+async function avatar(input){
+ if(!input.files.length)return
+ try{
+ const photo=await jpeg(input.files[0])
+ if(!input.isConnected||!modal.open)return
+ const target={...rows}
+ stage(target,'profile:'+uid,{photos:[photo]})
+ await commitLocal(target)
+ }catch{message('Não foi possível ler a foto.')}
+}
+function ratings(i){
+ if(!uid)return stars(i.score)
+ const scores=people.map(p=>[p.name,value('rating:'+i.id+':'+p.id)?.score]).filter(([,n])=>n)
+ return stars(Math.round(i.score))+'<small>Média '+Number(i.score).toLocaleString('pt-BR')+' / 5<br>'+scores.map(([n,s])=>esc(n)+' · '+esc(s)).join(' / ')+'</small>'
+}
