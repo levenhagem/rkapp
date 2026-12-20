@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>RK · Nosso cantinho</title>
+<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RK · Nosso cantinho</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6faff;color:#132b54;font:16px Urbanist,system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header,main{max-width:1020px;margin:auto;padding:24px}header strong{font: bold 34px Urbanist,sans-serif;letter-spacing:-3px;color:#4169E1}button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:#f0f6ff;max-width:100%}button{cursor:pointer;background:transparent;font-size:14px;font-weight:600}button:hover,.on{background:#e1efff;color:#2346a1}.primary{background:#4169E1;color:white;padding:13px 19px}h1,h2,h3{font:720 32px Urbanist,sans-serif;margin:12px 0}h1{font-size:clamp(36px,6vw,62px);letter-spacing:-2px}h3{font-size:23px}small,label{color:#465f83;font-size:14px}p{line-height:1.6;white-space:pre-wrap}article,section,dialog{border:1px solid #dce8fa;background:white;padding:22px;border-radius:24px;overflow-wrap:anywhere}section{position:relative;background:#BDE0FE;padding:5%;overflow:hidden;border:0;margin-bottom:26px}section>svg{position:absolute;width:42%;right:0;bottom:0}section div{position:relative;width:62%}section small{letter-spacing:2px;font-size:11px;font-weight:bold}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin:18px 0}img{width:100%;max-height:55vh;object-fit:contain;border-radius:15px;background:#f6faff}dialog{width:430px;color:inherit}dialog::backdrop{background:#14213d77}label,input,select,textarea{display:block;width:100%;margin:9px 0}label{margin:18px 0}footer{text-align:center;margin:36px auto;color:#465f83;font-size:13px}.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;margin:16px 0}.grid button{padding:12px 0}.marked{box-shadow:inset 0 -4px #4169E1}summary{cursor:pointer;padding:14px 0;border-top:1px solid #eee}a{color:#4169E1}
 @media(max-width:690px){header{flex-wrap:wrap}header,main{padding:14px}nav{order:3;width:100%;gap:0}button{font-size:13px;padding:10px 6px}section div{width:100%}section>svg{width:38%}section{padding:22px}section p{width:75%}article{padding:16px}h2{font-size:26px}}
@@ -26,11 +26,26 @@ article a{display:block;margin:14px 0;font-weight:700;color:#2346a1}
 .history article:before{content:"";position:absolute;left:-29px;top:29px;background:#4169E1;border:3px solid white;width:10px;height:10px;border-radius:50%}
 form .row label{min-width:0}form .primary{display:block;margin-top:14px}
 @media(max-width:500px){nav{gap:1px}nav button{font-size:12px;padding:6px 0}nav .icon{height:18px}}
+nav{
+ position:fixed;bottom:0;left:0;z-index:10;background:white;
+ border-top:1px solid #dce8fa;box-shadow:0 -6px 24px #19376d0c;
+ padding:6px max(4px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-right));
+ grid-template-columns:repeat(5,minmax(0,1fr))
+}
+nav .icon{display:block;margin:0 auto 4px}
+nav button{min-height:46px;padding:6px 0}
+@media(min-width:840px){nav{grid-template-columns:repeat(10,minmax(0,108px));justify-content:center}}
+@media(max-width:350px){nav button{font-size:11px}}
+body{padding-bottom:var(--bar,140px)}
+html{scroll-padding-bottom:var(--bar,140px)}
 </style>
-<header><strong>RK ♡</strong><nav></nav><button class=primary onclick="edit()"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Registrar</button></header>
+<header><strong>RK ♡</strong><button class=primary onclick="edit()"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Registrar</button></header>
 <main></main><dialog><form></form></dialog>
-<footer>Dados salvos só neste navegador<br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer>
+<footer>Dados salvos só neste navegador<br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer><nav aria-label="Navegação principal"></nav>
 <script>
+const navigation=document.querySelector('nav')
+new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',navigation.offsetHeight+'px')).observe(navigation)
+
 const main=document.querySelector('main'),modal=document.querySelector('dialog'),form=document.querySelector('form')
 const paths=[
 'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
@@ -86,7 +101,7 @@ return '<aside>'+(list.length?list.map(i=>{
 function togglePlan(k){save({...data,items:data.items.map((i,j)=>j===k?{...i,done:!i.done}:i)})}
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);day=iso(d);render()}
 function render(){
-document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" onclick="page=${k};render()">${icon(k)}${t}</button>`).join('')
+document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" aria-current="${page===k?'page':'false'}" onclick="page=${k};render();scrollTo(0,0)">${icon(k)}${t}</button>`).join('')
 let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start,next=1
 if(start)while(boda(next)<today())next++
 let days=start?Math.round((date(today())-date(start))/86400000):0
