@@ -41,7 +41,7 @@ function display(){
  }
  return item
  })
- data={start:info.start||'',couple:info.couple||'',items}
+ data={bodaNames:info.bodaNames||{},start:info.start||'',couple:info.couple||'',items}
 }
 function stage(target,id,doc){
  const old=target[id]
@@ -53,7 +53,7 @@ function enqueue(target,item){
 }
 async function savePair(next){
  const target={...rows}
- if(next.start!==data.start||next.couple!==data.couple)stage(target,'couple',{start:next.start,couple:next.couple})
+ if(next.bodaNames!==data.bodaNames||next.start!==data.start||next.couple!==data.couple)stage(target,'couple',{start:next.start,couple:next.couple,bodaNames:next.bodaNames})
  const kept=new Set()
  for(const item of next.items){
   if(!item.id)item.id=uuid()
@@ -241,7 +241,10 @@ function importLocal(source=local){
  message('Compartilhar os registros desta cópia, incluindo fotos e cartas, com o casal? Os dados atuais serão mantidos. Importações repetidas podem duplicar registros.',async()=>{
  const target={...rows}
  if(source===local&&local.sharedWith===uid)return message('Os dados locais já foram compartilhados. Para adicionar outros registros, importe uma cópia.')
- if(!value('couple')&&source.start)stage(target,'couple',{start:source.start,couple:source.couple})
+ if(source.start||source.bodaNames){
+  const current=value('couple')
+  stage(target,'couple',{start:current?.start||source.start,couple:current?.couple||source.couple,bodaNames:{...source.bodaNames,...current?.bodaNames}})
+ }
  for(const i of source.items){
   const id=uuid()
   enqueue(target,{...i,id})
@@ -313,7 +316,7 @@ function account(){
  ${!uid?'<button class=primary type=button onclick="authentication()">Conectar casal</button>':`
  ${people.filter(p=>p.id!==uid).map(p=>`<div class=member>${value('profile:'+p.id)?.photos?.[0]?`<img src="${esc(value('profile:'+p.id).photos[0])}" alt="Perfil">`:'♡'} ${esc(p.name)}</div>`).join('')}
  ${people.length===1&&people[0].slot===1?'<button type=button class=primary onclick="invite()">Gerar convite</button>':''}
- ${(local.items.length||local.start)&&local.sharedWith!==uid?`<button type=button class=on onclick="importLocal()">Compartilhar dados locais (${local.items.length})</button>`:''}
+ ${(local.items.length||local.start||local.bodaNames)&&local.sharedWith!==uid?`<button type=button class=on onclick="importLocal()">Compartilhar dados locais (${local.items.length})</button>`:''}
  <button type=button onclick="modal.close();sync()">Sincronizar agora</button>`}
  <h3>Cópia dos registros</h3><div class=row><button type=button class=on onclick="backup()">Baixar cópia</button><button type=button class=on onclick="restore.click()">Importar cópia</button></div>
  <label class=upload>Ilustração do início neste aparelho<input type=file multiple accept="image/*" onchange="setCover(this)"></label>

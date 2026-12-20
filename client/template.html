@@ -185,13 +185,27 @@ tx.objectStore('rk').put(next,1)
 tx.oncomplete=()=>{local=data=next;modal.close();render()}
 tx.onabort=()=>message('Erro ao salvar. Verifique o espaço disponível.')
 }
+const milestonesStart='2026-06-12'
 function boda(n){
-let d=date(data.start),num=d.getDate()
+let d=date(milestonesStart),num=d.getDate()
 d.setDate(1);d.setMonth(d.getMonth()+n)
 d.setDate(Math.min(num,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))
 return iso(d)
 }
-function title(n){
+function title(n){return data.bodaNames?.[n]||defaultTitle(n)}
+function renameBoda(n){
+ const apply=name=>{
+  const bodaNames={...data.bodaNames}
+  if(name)bodaNames[n]=name
+  else delete bodaNames[n]
+  save({...data,bodaNames})
+ }
+ show(`<h3>Editar boda</h3><small>${fmt(boda(n))}</small>
+ <label>Nome da boda<input required maxlength=65 name=bodaName value="${esc(title(n))}"></label>
+ <button type=button class=on id=restoreBoda>Usar nome original</button>`,f=>apply(f.get('bodaName').trim()))
+ form.querySelector('#restoreBoda').onclick=()=>apply('')
+}
+function defaultTitle(n){
  if(n>=24&&n%12===0){
  const annual={2:'Algodão',3:'Trigo',4:'Flores',5:'Madeira',6:'Açúcar',7:'Lã',8:'Barro',9:'Cerâmica',10:'Estanho',15:'Cristal',20:'Porcelana',25:'Prata',30:'Pérola',40:'Rubi',50:'Ouro',60:'Diamante'}
  return annual[n/12]?'Bodas de '+annual[n/12]:n/12+' anos juntos'
@@ -513,29 +527,29 @@ function jumpPhoto(position){
 function render(){
 const active=couplePages.includes(page)?4:page
 navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" aria-current="${active===k?'page':'false'}" onclick="go(${k})">${navIcon(k,active)}${tabs[k]}</button>`).join('')
-let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start,next=1
+let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start||milestonesStart,next=1
 if(start)while(boda(next)<today())next+=next<12?1:12
 let days=start?Math.round((date(today())-date(start))/86400000):0
 if(page===0)main.innerHTML=`<section>
 ${cover?`<img class=customCover alt="Ilustração do casal" src="${esc(cover)}">`:`<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
 <g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
 <path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>`}
-<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+title(next)+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class="${start?'pencil':'primary'}" aria-label="${start?'Editar casal':'Configurar casal'}" onclick="profile()">${start?pencil:'Configurar casal'}</button></div></section>
+<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+esc(title(next))+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class="${start?'pencil':'primary'}" aria-label="${start?'Editar casal':'Configurar casal'}" onclick="profile()">${start?pencil:'Configurar casal'}</button></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <div class=row><h2>Últimas lembranças</h2><button class=on onclick="edit()">＋ Momento</button></div>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro.')}`
 if(page===1){
 if(day<'2026-01-01')day='2026-01-01'
 let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
-if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0&&(n<=12||n%12===0))ann=boda(n)}
+let anniversary=0;if(start){let s=date(milestonesStart),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0&&(n<=12||n%12===0)){ann=boda(n);anniversary=n}}
 while(iso(d).slice(0,7)===day.slice(0,7)){
 let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
-main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ Bodas':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
+main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ '+esc(title(anniversary)):''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
 if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))+groupAlbum(items)
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button></div>
 <div class="shortcuts">${couplePages.map(k=>`<button onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')}</div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
-<article><div class=row><h3>Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${start?Array.from({length:year===0?12:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<details ${next===n?'open':''}><summary>${year===0?n+"º mês":(year+1)+"º ano"} · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
+<article><div class=row><h3>Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${year===0?'<p class=period>12/06/2026 a 12/06/2027</p>':''}${start?Array.from({length:year===0?12:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<div class=milestone><details ${next===n?'open':''}><summary>${year===0?n+"º mês":(year+1)+"º ano"}<br><strong>${esc(title(n))}</strong><br><small>${fmt(v)}</small></summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details><button class=pencil aria-label="Editar boda de ${fmt(v)}" onclick="renameBoda(${n})">${pencil}</button></div>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
  const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]
@@ -552,7 +566,7 @@ form.onsubmit=e=>{e.preventDefault();if(validate())submit(new FormData(form))}
 modal.showModal()
 }
 function profile(){
-show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Estamos juntos desde<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start}"></label>`,f=>{year=0;save({...data,couple:f.get('c'),start:f.get('s')})})
+show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Estamos juntos desde<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start||milestonesStart}"></label>`,f=>{year=0;save({...data,couple:f.get('c'),start:f.get('s')})})
 }
 function removeItem(k){message('Excluir este registro?',()=>save({...data,items:data.items.filter((_,j)=>j!==k)}),'Excluir')}
 function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){

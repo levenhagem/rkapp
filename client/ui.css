@@ -11,3 +11,8 @@ header{justify-content:space-between;padding-inline:18px}
 .tiles img{display:block;width:100%;height:100%;object-fit:cover}
 section>.customCover{position:absolute;right:1%;bottom:0;width:39%;height:96%;object-fit:contain;object-position:bottom;background:transparent;cursor:default}
 @media(max-width:600px){section:has(.customCover) div{width:64%}section:has(.customCover) p{width:100%}}
+.period{color:#2346a1;background:#eff6ff;border-radius:12px;text-align:center;padding:9px;font-weight:650}
+.milestone{position:relative}
+.milestone summary{padding-right:50px;line-height:1.45;overflow-wrap:anywhere}
+.milestone summary strong{font-size:18px}
+.milestone>.pencil{position:absolute;right:0;top:28px}
