@@ -150,9 +150,9 @@ main img,form img{cursor:zoom-in}
 .zoom button:not(#resetCrop){font-size:23px}
 /* sync-ui */
 </style>
-<header><strong>RK ♡</strong><button disabled id=cloudBtn onclick="account()">Conectar casal</button></header><button hidden id=rkToast onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
+<header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
 <main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
-<footer><span id=cloudLabel>Só neste aparelho</span><br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer><nav aria-label="Navegação principal"></nav>
+<footer hidden><span id=cloudLabel>Só neste aparelho</span><br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer><nav aria-label="Navegação principal"></nav>
 <!-- sdk -->
 <script>
 const navigation=document.querySelector('nav')
@@ -191,7 +191,12 @@ d.setDate(1);d.setMonth(d.getMonth()+n)
 d.setDate(Math.min(num,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))
 return iso(d)
 }
-function title(n){return names[n-1]?'Bodas de '+names[n-1]:n+' meses juntos'}
+function title(n){
+ if(n>=24&&n%12===0){
+ const annual={2:'Algodão',3:'Trigo',4:'Flores',5:'Madeira',6:'Açúcar',7:'Lã',8:'Barro',9:'Cerâmica',10:'Estanho',15:'Cristal',20:'Porcelana',25:'Prata',30:'Pérola',40:'Rubi',50:'Ouro',60:'Diamante'}
+ return annual[n/12]?'Bodas de '+annual[n/12]:n/12+' anos juntos'
+ }
+ return names[n-1]?'Bodas de '+names[n-1]:n+' meses juntos'}
 const photos=i=>i.photos||[i.photo].filter(Boolean)
 const locked=i=>i.kind===5&&i.day>today()
 const music=url=>typeof url==='string'&&/^https:\/\/[^\s]+$/i.test(url)
@@ -296,7 +301,7 @@ function viewPhoto(img){
  viewer.showModal()
 }
 document.addEventListener('click',e=>{
- if(e.target.matches('main img, form img')&&!e.target.closest('button,label'))viewPhoto(e.target)
+ if(e.target.matches('main img:not(.customCover), form img')&&!e.target.closest('button,label'))viewPhoto(e.target)
 })
 async function jpeg(file){
  const pic=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(pic.width,pic.height))
@@ -471,32 +476,66 @@ function carousel(list,tracks=false){
  return `<div class=reel tabindex=0 aria-label="${cinema?'Filmes':tracks?'Discos':'Fotografias'}" onscroll="updateReel(this)">${slides.join('')}</div>
  <div class="row controls" ${slides.length===1?'hidden':''}><button disabled aria-label="Anterior" onclick="moveReel(this,-1)">‹</button><output>1 / ${slides.length}</output><button aria-label="Próximo" onclick="moveReel(this,1)">›</button></div>`
 }
+const activeShapes={
+ 0:'M2 11 12 2l10 9h-2v10h-6v-7h-4v7H4V11Z',
+ 1:'M6 2h2v3h8V2h2v3h1q3 0 3 3v11q0 3-3 3H5q-3 0-3-3V8q0-3 3-3h1ZM5 10h14V8H5ZM7 14v2h3v-2ZM14 14v2h3v-2Z',
+ 2:'M5 2h14q3 0 3 3v14q0 3-3 3H5q-3 0-3-3V5q0-3 3-3ZM5 18h14l-4-7-4 5-3-3ZM10 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
+ 9:'M5 3h14q3 0 3 3v10q0 3-3 3H9l-7 4V6q0-3 3-3ZM6 8v2h12V8ZM6 12v2h8v-2Z',
+ 4:paths[4]
+}
+function navIcon(k,active){
+ return active===k?`<svg class=icon aria-hidden=true viewBox="0 0 24 24"><path fill-rule="evenodd" stroke="none" fill="#4169e1" d="${activeShapes[k]}"/></svg>`:icon(k)
+}
+let periods=true
+function groupAlbum(items){
+ const groups=[]
+ let position=0
+ for(const item of items){
+  if(locked(item)||!photos(item).length)continue
+  const last=groups.at(-1)
+  const gap=last?Math.round((date(last.first)-date(item.day))/86400000):Infinity
+  if(gap>(periods?1:0))groups.push({first:item.day,last:item.day,pics:[]})
+  const group=groups.at(-1)
+  group.first=item.day
+  for(const src of photos(item))group.pics.push({src,position:position++,title:item.title})
+ }
+ if(!groups.length)return ''
+ return `<div class=row><h3>Dias juntos</h3><button class=on onclick="periods=!periods;render()">${periods?'Separar por dia':'Juntar dias seguidos'}</button></div>`+groups.map(g=>`
+ <article class=dayGroup><div class=row><strong>${fmt(g.first)}${g.last!==g.first?' – '+fmt(g.last):''}</strong><small>${g.pics.length} foto${g.pics.length===1?'':'s'}</small></div>
+ <div class=tiles>${g.pics.map(pic=>`<button onclick="jumpPhoto(${pic.position})"><img loading=lazy alt="${esc(pic.title)}" src="${esc(pic.src)}"></button>`).join('')}</div></article>`).join('')
+}
+function jumpPhoto(position){
+ const reel=main.querySelector('.reel')
+ reel.scrollTo({left:position*(reel.children[0].offsetWidth+20),behavior:'instant'})
+ reel.scrollIntoView({block:'center'})
+ viewPhoto(reel.children[position].querySelector('img'))
+}
 function render(){
 const active=couplePages.includes(page)?4:page
-navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" aria-current="${active===k?'page':'false'}" onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')
+navigation.innerHTML=[0,1,2,9,4].map(k=>`<button class="${active===k?'on':''}" aria-current="${active===k?'page':'false'}" onclick="go(${k})">${navIcon(k,active)}${tabs[k]}</button>`).join('')
 let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start,next=1
-if(start)while(boda(next)<today())next++
+if(start)while(boda(next)<today())next+=next<12?1:12
 let days=start?Math.round((date(today())-date(start))/86400000):0
 if(page===0)main.innerHTML=`<section>
-<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
+${cover?`<img class=customCover alt="Ilustração do casal" src="${esc(cover)}">`:`<svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
 <g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
-<path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>
+<path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>`}
 <div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+title(next)+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class="${start?'pencil':'primary'}" aria-label="${start?'Editar casal':'Configurar casal'}" onclick="profile()">${start?pencil:'Configurar casal'}</button></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <div class=row><h2>Últimas lembranças</h2><button class=on onclick="edit()">＋ Momento</button></div>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro.')}`
 if(page===1){
 if(day<'2026-01-01')day='2026-01-01'
 let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
-if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0)ann=boda(n)}
+if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0&&(n<=12||n%12===0))ann=boda(n)}
 while(iso(d).slice(0,7)===day.slice(0,7)){
 let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
 main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ Bodas':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
-if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))
+if(page===2)main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))+groupAlbum(items)
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button></div>
 <div class="shortcuts">${couplePages.map(k=>`<button onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')}</div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
-<article><div class=row><h3>Bodas mês a mês</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${start?Array.from({length:12},(_,j)=>{let n=year*12+j+1,v=boda(n);return `<details ${next===n?'open':''}><summary>${n}º mês · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
+<article><div class=row><h3>Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${start?Array.from({length:year===0?12:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<details ${next===n?'open':''}><summary>${year===0?n+"º mês":(year+1)+"º ano"} · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
  const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]

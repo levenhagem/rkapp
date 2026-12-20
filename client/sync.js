@@ -24,8 +24,10 @@ function persist(key,value){
 function syncStatus(){
  const dirty=Object.values(rows).filter(r=>r.dirty).length
  const label=!uid?'Só neste aparelho':notice||(!navigator.onLine?'Offline':busy?'Sincronizando…':dirty?'Aguardando envio':connected?'Sincronizado':'Conectando…')
- cloudBtn.textContent=uid?'♡ '+label:'Conectar casal'
+ paintAvatar()
  document.querySelector('#cloudLabel').textContent=label+(dirty?' · '+dirty+' pendente(s)':'')
+ const state=form.querySelector('#stateLabel')
+ if(state)state.textContent=document.querySelector('#cloudLabel').textContent
 }
 function value(id){return rows[id]?.doc}
 function person(id){return people.find(p=>p.id===id)?.name||'Pessoa do casal'}
@@ -197,6 +199,7 @@ async function connect(user){
  await sync()
 }
 async function startRK(){
+ localAvatar=await readCache('avatar')||'';cover=await readCache('cover')||''
  local=await readCache(1)||empty()
  let cached
  try{cached=sb&&(await sb.auth.getSession()).data.session}catch{}
@@ -274,17 +277,48 @@ async function leave(){
   location.reload()
  },'Sair')
 }
+let localAvatar='',cover=''
+function profilePicture(){
+ return (uid?value('profile:'+uid)?.photos?.[0]:localAvatar)||''
+}
+function paintAvatar(){
+ const src=profilePicture()
+ if(cloudBtn.dataset.source===src)return
+ cloudBtn.dataset.source=src
+ cloudBtn.innerHTML=src?`<img alt="" src="${esc(src)}">`:'<svg viewBox="0 0 24 24" width="26" aria-hidden="true" fill="currentColor"><circle cx="12" cy="8" r="5"/><path d="M3 22a9 8 0 0118 0Z"/></svg>'
+}
+async function setCover(input){
+ const file=input.files[0]
+ if(!file)return
+ try{
+  const image=await createImageBitmap(file)
+  const canvas=document.createElement('canvas'),scale=Math.min(1,960/Math.max(image.width,image.height))
+  canvas.width=image.width*scale;canvas.height=image.height*scale
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+  image.close()
+  const src=canvas.toDataURL('image/png')
+  await persist('cover',src)
+  cover=src;modal.close();go(0)
+ }catch{message('Não foi possível salvar a ilustração.')}
+}
+async function resetCover(){
+ await persist('cover','');cover='';modal.close();go(0)
+}
 function account(){
- if(!uid)return authentication()
  form.onsubmit=e=>e.preventDefault()
- form.innerHTML=`<div class=row><h3>Nosso espaço</h3><button type=button onclick="modal.close()">Fechar</button></div>
- <p>${esc(document.querySelector('#cloudLabel').textContent)}</p>
- ${people.map(p=>`<div class=member>${value('profile:'+p.id)?.photos?.[0]?`<img src="${esc(value('profile:'+p.id).photos[0])}" alt="Perfil">`:'♡'} ${esc(p.name)}${p.id===uid?' · você':''}</div>`).join('')}
+ const picture=profilePicture()
+ form.innerHTML=`<div class=row><h3>Meu perfil</h3><button type=button onclick="modal.close()">Fechar</button></div>
+ <div class=member>${picture?`<img alt="Perfil" src="${esc(picture)}">`:'♡'}<div><strong>${uid?esc(person(uid)):'Neste aparelho'}</strong><br><small id=stateLabel>${esc(document.querySelector('#cloudLabel').textContent)}</small></div></div>
  <label class=upload>Minha foto de perfil<input type=file multiple accept="image/*" onchange="avatar(this)"></label>
+ ${!uid?'<button class=primary type=button onclick="authentication()">Conectar casal</button>':`
+ ${people.filter(p=>p.id!==uid).map(p=>`<div class=member>${value('profile:'+p.id)?.photos?.[0]?`<img src="${esc(value('profile:'+p.id).photos[0])}" alt="Perfil">`:'♡'} ${esc(p.name)}</div>`).join('')}
  ${people.length===1&&people[0].slot===1?'<button type=button class=primary onclick="invite()">Gerar convite</button>':''}
  ${(local.items.length||local.start)&&local.sharedWith!==uid?`<button type=button class=on onclick="importLocal()">Compartilhar dados locais (${local.items.length})</button>`:''}
- <p>O casal pode ver e editar os registros compartilhados. As cartas e fotos ficam no espaço privado. As cápsulas são ocultadas apenas na interface.</p>
- <button type=button onclick="modal.close();sync()">Sincronizar agora</button><button type=button onclick="leave()">Sair</button>`
+ <button type=button onclick="modal.close();sync()">Sincronizar agora</button>`}
+ <h3>Cópia dos registros</h3><div class=row><button type=button class=on onclick="backup()">Baixar cópia</button><button type=button class=on onclick="restore.click()">Importar cópia</button></div>
+ <label class=upload>Ilustração do início neste aparelho<input type=file multiple accept="image/*" onchange="setCover(this)"></label>
+ ${cover?'<button type=button onclick="resetCover()">Restaurar ilustração</button>':''}
+ ${uid?'<p>Os dois podem ver e editar os registros compartilhados. As cápsulas são ocultadas apenas na interface.</p><button type=button onclick="leave()">Sair</button>':''}`
  if(!modal.open)modal.showModal()
 }
 async function avatar(input){
@@ -292,6 +326,7 @@ async function avatar(input){
  try{
  const photo=await jpeg(input.files[0])
  if(!input.isConnected||!modal.open)return
+ if(!uid){await persist('avatar',photo);localAvatar=photo;paintAvatar();account();return}
  const target={...rows}
  stage(target,'profile:'+uid,{photos:[photo]})
  await commitLocal(target)

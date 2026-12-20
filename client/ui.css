@@ -3,3 +3,11 @@ header{justify-content:space-between;padding-inline:18px}
 .member{display:flex;align-items:center;gap:12px;margin:10px 0;font-weight:bold}
 .member img{width:48px;height:48px;object-fit:cover;border-radius:50%}
 #rkToast{position:fixed;bottom:calc(var(--bar) + 12px);left:50%;transform:translateX(-50%);background:#19376d;color:white;padding:15px;border-radius:18px;z-index:15}
+#cloudBtn{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;padding:0;overflow:hidden;border:2px solid #bde0fe}
+#cloudBtn img{width:42px;height:42px;object-fit:cover;border-radius:50%}
+.dayGroup{margin:12px 0;padding:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;margin-top:12px}
+.tiles button{padding:0;aspect-ratio:1;overflow:hidden}
+.tiles img{display:block;width:100%;height:100%;object-fit:cover}
+section>.customCover{position:absolute;right:1%;bottom:0;width:39%;height:96%;object-fit:contain;object-position:bottom;background:transparent;cursor:default}
+@media(max-width:600px){section:has(.customCover) div{width:64%}section:has(.customCover) p{width:100%}}
