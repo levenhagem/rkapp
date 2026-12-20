@@ -84,6 +84,25 @@ details[open]>summary:before{content:'♥'}
 .envelope b{font-size:18px}
 .letter p,textarea.hand{font:500 28px/36px Caveat,cursive;color:#1e407c;background:repeating-linear-gradient(transparent 0 35px,#d1e4fa 35px 36px)}
 .letter p{margin:20px 0}
+main button:is(.on,.primary):not(.grid button,.back,.pencil),form button:is(.primary,.on):not(.pencil),.slide>a.primary,aside>article>button.on:not(.pencil){
+ border-radius:13px;min-height:42px;padding:10px 16px;font-size:14px;line-height:22px;max-width:100%;overflow-wrap:anywhere
+}
+.row>.primary,.row>button.on{flex-shrink:0}
+button.pencil{display:inline-grid;place-items:center;padding:0;width:40px;height:40px;min-height:40px;flex:none;border-radius:13px;background:#e1efff;color:#2346a1}
+.grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.grid button{position:relative;font-variant-numeric:tabular-nums;min-height:42px}
+.grid .twelfth{background:#bde0fe;color:#193da8;font-weight:850}
+.grid .twelfth.on{outline:2px solid royalblue;outline-offset:-2px}
+.grid .marked{box-shadow:none}
+.grid .marked:before{content:'';position:absolute;width:5px;height:5px;bottom:4px;left:calc(50% - 2.5px);border-radius:50%;background:#4169e1}
+.grid .heart{position:absolute;top:50%;left:calc(50% + 7px);transform:translateY(-50%);fill:#2856d8;width:10px;height:10px}
+@media(max-width:360px){.grid .heart{width:8px;left:calc(50% + 6px)}.grid button{font-size:12px}}
+button:disabled{opacity:.35;cursor:default}
+.switcher{display:flex;gap:6px;margin:12px 0}.switcher button{flex:1}
+.letter h3,.letter small,.envelope b,.envelope small,input.hand{font-family:Caveat,cursive}
+.letter h3,.envelope b{font-size:29px}
+.letter small,.envelope small,input.hand{font-size:22px}
+.envelope{padding-top:108px}
 </style>
 <header><strong>RK ♡</strong></header>
 <main></main><dialog><form></form></dialog>
@@ -138,7 +157,7 @@ return '<aside>'+(list.length?list.map(i=>{
  if(locked(i))return `<article><small>Cápsula do tempo</small><h3>${esc(i.title)}</h3>Abre em ${fmt(i.day)}<button class=on onclick="removeItem(${k})">Excluir</button></article>`
  return `<article>
  ${photos(i).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
- <div class=row><small>${types[i.kind]} · ${fmt(i.day)} ${esc(i.time)}</small><button onclick="edit(${k})">Editar</button></div>
+ <div class=row><small>${types[i.kind]}${page===1?"":" · "+fmt(i.day)} ${esc(i.time)}</small><button class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button></div>
  <h3>${esc(i.title)}</h3><p>${esc(i.note)}</p>
  ${i.place?`<button class=on onclick="mapAt(${k})">${icon(7)}${esc(i.place)}</button><div id="map${k}"></div><a target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.place)}">Abrir no Google Maps ↗</a>`:''}
  ${music(i.url)?`<a target="_blank" rel="noreferrer" href="${esc(i.url)}">♫ Ouvir música ↗</a>`:''}
@@ -146,7 +165,29 @@ return '<aside>'+(list.length?list.map(i=>{
 }).join(''):'<article>'+empty+'</article>')+'</aside>'
 }
 function togglePlan(k){save({...data,items:data.items.map((i,j)=>j===k?{...i,done:!i.done}:i)})}
-function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);day=iso(d);render()}
+const pencil='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 17 3Q18 2 19 3L21 5Q22 6 21 7L8 20 3 21Z M14 6L18 10"/></svg>'
+function chooseDay(value){
+ day=value
+ render()
+ if(data.items.some(i=>i.day===day))dayCard()
+ else edit()
+}
+function dayCard(index=0,tab=0){
+ const records=data.items.filter(i=>i.day===day).sort((a,b)=>(a.time||'').localeCompare(b.time||''))
+ const i=records[index],k=data.items.indexOf(i)
+ const special=locked(i)||i.kind===8
+ const pics=special?[]:photos(i)
+ const selector=records.length>1?`<label>Registros do dia<select onchange="dayCard(+this.value)">${records.map((r,j)=>`<option value="${j}" ${j===index?'selected':''}>${j+1}. ${esc(r.time)} ${esc(r.title)}</option>`).join('')}</select></label>`:''
+ const tabs=special?'':`<div class="switcher">${['Detalhes','Fotos ('+pics.length+')'].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
+ form.innerHTML=`<div class=row><strong>${fmt(day)}</strong><button type=button onclick="modal.close()">Fechar</button></div>${selector}${tabs}
+ ${tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')||'<p>Este registro ainda não tem fotos.</p>'}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>`:cards([i],'')}
+ <button class=primary type=button onclick="modal.close();edit()">＋ Evento</button>`
+ form.querySelectorAll('button').forEach(b=>b.type='button')
+ if(!tab)form.querySelectorAll('article>img').forEach(img=>img.remove())
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);if(iso(d)<'2026-01-01')return;day=iso(d);render()}
 const couplePages=[5,6,7,8,3]
 function go(k){page=k;render();scrollTo(0,0)}
 function viewPhoto(img){
@@ -156,7 +197,7 @@ function viewPhoto(img){
 }
 function openLetter(k){
  const i=data.items[k]
- form.innerHTML=`<div class="letter"><div class=row><small>${fmt(i.day)}</small><button type=button onclick="modal.close()">Fechar</button></div><h3>${esc(i.title)}</h3><p>${esc(i.note)}</p>${photos(i).map(src=>`<img alt="Foto da carta" src="${esc(src)}">`).join('')}<button class=on type=button onclick="modal.close();edit(${k})">Editar</button></div>`
+ form.innerHTML=`<div class="letter"><div class=row><small>${fmt(i.day)}</small><button type=button onclick="modal.close()">Fechar</button></div><h3>${esc(i.title)}</h3><p>${esc(i.note)}</p><button class=pencil aria-label="Editar" type=button onclick="modal.close();edit(${k})">${pencil}</button></div>`
  modal.showModal()
 }
 function updateReel(el){
@@ -173,7 +214,7 @@ function moveReel(button,dir){
 }
 function carousel(list,tracks=false){
  const slides=list.flatMap(i=>{
- const k=data.items.indexOf(i),editBtn=`<button onclick="edit(${k})">Editar</button>`
+ const k=data.items.indexOf(i),editBtn=`<button class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button>`
  if(tracks)return [`<div class=slide><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
  <div class=record><div class=cover>${photos(i)[0]?`<img alt="Capa do disco" src="${esc(photos(i)[0])}">`:'♫'}</div></div>
  <a class=primary href="${esc(i.url)}" target="_blank" rel="noreferrer">▷ Ouvir</a> ${editBtn}<p>${esc(i.note)}</p></div>`]
@@ -193,19 +234,20 @@ if(page===0)main.innerHTML=`<section>
 <svg viewBox="0 0 400 300" aria-hidden="true"><circle cx="229" cy="155" r="126" fill="#ffffff"/><path fill="#87CEEB" d="M0 300Q60 144 235 233T440 137V300"/><path fill="#A7C7E7" d="M30 300Q180 290 286 212T440 200V310"/>
 <g transform="rotate(-12 170 150)"><rect x="103" y="106" width="138" height="105" rx="36" fill="#4169E1"/><path d="M130 106Q130 44 173 44T216 106" stroke="#4169E1" stroke-width="28" fill="none"/><circle cx="171" cy="144" r="12" fill="#ffffff"/><path d="M171 143v30" stroke="#ffffff" stroke-width="12"/></g>
 <path fill="#ffffff" stroke="#24469f" stroke-width="3" d="M247 231C100 114 235 83 253 145C298 81 390 162 247 231Z"/><path fill="#4169E1" d="M310 76C269 44 303 33 311 51C329 32 348 57 310 76Z"/></svg>
-<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+title(next)+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class=primary onclick="profile()">${start?'Editar casal':'Configurar casal'}</button></div></section>
+<div><small>NOSSO CANTINHO</small><h1>${esc(data.couple)||'Nós dois'}</h1><p>${start?days+' dias juntos desde '+fmt(start)+'<br>'+title(next)+' · '+fmt(boda(next)):'Quando começou a nossa história?'}</p><button class="${start?'pencil':'primary'}" aria-label="${start?'Editar casal':'Configurar casal'}" onclick="profile()">${start?pencil:'Configurar casal'}</button></div></section>
 <h2>Próximos encontros</h2>${cards(items.filter(i=>i.day>=today()&&i.kind===1).reverse().slice(0,3),'Que tal marcar um jantar a dois? <button class=on onclick="edit(-1,1)">Agendar</button>')}
 <div class=row><h2>Últimas lembranças</h2><button class=on onclick="edit()">＋ Momento</button></div>${cards(items.filter(i=>[0,4].includes(i.kind)).slice(0,3),'Guarde uma foto, uma frase ou a história do primeiro encontro.')}`
 if(page===1){
+if(day<'2026-01-01')day='2026-01-01'
 let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
 if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0)ann=boda(n)}
 while(iso(d).slice(0,7)===day.slice(0,7)){
-let v=iso(d);cells+=`<button class="${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="day='${v}';render();edit()">${d.getDate()}${ann===v?'♡':''}</button>`;d.setDate(d.getDate()+1)}
-main.innerHTML=`<article><div class=row><button onclick="shiftMonth(-1)">←</button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button onclick="shiftMonth(1)">→</button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row>${fmt(day)} ${ann===day?'♡ Bodas':''}<button class=on onclick="edit()">＋ Evento</button></div></article>`+cards(items.filter(i=>i.day===day),'Nenhum registro neste dia.')
+let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
+main.innerHTML=`<article><div class=row><button aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)">←</button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button onclick="shiftMonth(1)">→</button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?'♡ Bodas':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
 if(page===2)main.innerHTML='<div class=row><h2>Nosso álbum</h2><button class=primary onclick="edit()">＋ Fotos</button></div>'+carousel(items.filter(i=>!locked(i)))
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
-if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=on onclick="profile()">Editar casal</button></div>
+if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=pencil aria-label="Editar casal" onclick="profile()">${pencil}</button></div>
 <div class="shortcuts">${couplePages.map(k=>`<button onclick="go(${k})">${icon(k)}${tabs[k]}</button>`).join('')}</div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
 <article><div class=row><h3>Bodas mês a mês</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${start?Array.from({length:12},(_,j)=>{let n=year*12+j+1,v=boda(n);return `<details ${next===n?'open':''}><summary>${n}º mês · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
@@ -229,7 +271,7 @@ function removeItem(k){if(confirm('Excluir este registro?'))save({...data,items:
 function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8][page],v=page===1?day:today()){
  const i=data.items[k]||{day:v,kind}
  if(locked(i))return
- show(`<label>Tipo<select name=t>${types.map((t,j)=>`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
+ show(`<label ${i.kind===8?'hidden':''}>Tipo<select name=t>${types.map((t,j)=>j===8&&i.kind!==8?'':`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
  <label><span id=titleText>Título</span><input name=a required maxlength=120 value="${esc(i.title)}"></label>
  <div class=row><label><span id=dateLabel>Data</span><input required type=date name=d value="${i.day}"></label>
  <label id=hour>Hora<input type=time name=time value="${esc(i.time)}"></label></div>
@@ -237,11 +279,11 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8][page],v=page===1?day:today()){
  <label id=locationField>Local ou endereço<input name=place placeholder="Lugar, cidade" value="${esc(i.place)}"></label>
  <label>Artista<input name=artist maxlength=100 value="${esc(i.artist)}"></label>
  <label id=song>Link da música<input name=url type=url pattern="https://.+" placeholder="https://…" value="${esc(i.url)}"></label>
- <label class=upload><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5"/></svg><span id=uploadText></span><input type=file multiple name=p accept="image/*"></label>
+ <div ${i.kind===8?'hidden':''}><label class=upload><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5"/></svg><span id=uploadText></span><input type=file multiple name=p accept="image/*"></label>
  ${photos(i).map((src,j)=>`<label class=row><img style="width:75px" src="${esc(src)}"><input style="width:auto" type=checkbox name=r value="${j}">Remover foto ${j+1}</label>`).join('')}
- <small id=warning>A mensagem e as fotos ficam ocultas até a data escolhida. A cópia de segurança contém o conteúdo sem criptografia.</small>
+ </div><small id=warning>A mensagem e as fotos ficam ocultas até a data escolhida. A cópia de segurança contém o conteúdo sem criptografia.</small>
  ${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
- const t=+f.get('t'),files=f.getAll('p').filter(file=>file.size),pics=photos(i).filter((_,j)=>!f.getAll('r').includes(String(j)))
+ const t=i.kind===8?8:+f.get('t'),files=t===8?[]:f.getAll('p').filter(file=>file.size),pics=photos(i).filter((_,j)=>!f.getAll('r').includes(String(j)))
  const btn=form.querySelector('.primary')
  btn.disabled=true
  try{
@@ -268,6 +310,9 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8][page],v=page===1?day:today()){
  form.querySelector('#dateLabel').textContent=t===5?'Abrir em':'Data'
  form.querySelector('#description').textContent=t===5?'Carta para o futuro':t===8?'Recadinho':'Descrição'
  form.querySelector('#titleText').textContent=t===6?'Nome da música':t===8?'Assunto':'Título'
+ fields.p.disabled=t===8
+ fields.a.classList.toggle('hand',t===8)
+ fields.d.classList.toggle('hand',t===8)
  fields.n.classList.toggle('hand',t===8)
  fields.p.onchange=()=>{
  const count=fields.p.files.length
@@ -275,7 +320,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8][page],v=page===1?day:today()){
  }
  fields.p.onchange()
  fields.n.required=t===5||t===8
- fields.d.min=t===5&&i.kind!==5||t===5&&k<0?iso(new Date(date(today()).getTime()+86400000)):''
+ fields.d.min=t===5&&i.kind!==5||t===5&&k<0?iso(new Date(date(today()).getTime()+86400000)):page===1?'2026-01-01':''
  if(fields.d.value<fields.d.min)fields.d.value=fields.d.min
  }
  fields.t.onchange=sync;sync()
