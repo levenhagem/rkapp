@@ -16,7 +16,17 @@ article{box-shadow:0 7px 24px #4169e109}
 :focus-visible{outline:3px solid #2346a1;outline-offset:2px}
 @media(max-width:840px){header{flex-wrap:wrap;background:white}nav{order:3;width:100%;justify-content:space-around}nav .icon{display:block;margin:0 auto 5px}nav button{padding:9px 6px;flex:1}section p{font-size:16px}}
 @media(max-width:500px){section>svg{width:35%}section div{width:100%}section p{width:66%}h1{font-size:34px}section .primary{padding:12px}nav{gap:0}nav button{padding:8px 3px}}
-aside>article>button.on{display:block;margin-top:14px;padding:10px 14px}</style>
+aside>article>button.on{display:block;margin-top:14px;padding:10px 14px}[hidden]{display:none!important}
+header{flex-wrap:wrap;background:white}nav{display:grid;grid-template-columns:repeat(5,1fr);order:3;width:100%;gap:4px}
+nav button{padding:9px 2px}
+iframe{width:100%;border:0;border-radius:16px;height:280px;margin-top:12px}
+article a{display:block;margin:14px 0;font-weight:700;color:#2346a1}
+.history aside{display:block;border-left:2px solid #A7C7E7;padding-left:20px;margin-left:8px}
+.history article{position:relative;margin-bottom:18px}
+.history article:before{content:"";position:absolute;left:-29px;top:29px;background:#4169E1;border:3px solid white;width:10px;height:10px;border-radius:50%}
+form .row label{min-width:0}form .primary{display:block;margin-top:14px}
+@media(max-width:500px){nav{gap:1px}nav button{font-size:12px;padding:6px 0}nav .icon{height:18px}}
+</style>
 <header><strong>RK ♡</strong><nav></nav><button class=primary onclick="edit()"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Registrar</button></header>
 <main></main><dialog><form></form></dialog>
 <footer>Dados salvos só neste navegador<br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer>
@@ -28,8 +38,9 @@ const paths=[
 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 4-5 5 6M9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
 'M5 4h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM7 12l3 3 7-7',
 'M12 21C-8 8 7-2 12 7 17-2 32 8 12 21Z']
+paths.push('M6 3v18M10 5h10M10 12h7M10 19h10M3 5h4M3 12h4M3 19h4','M3 6h18v14H3ZM3 6l9 8 9-8','M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M9 17V6l11-3v12M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M3 4h18v14H9l-6 4ZM7 9h10M7 13h6')
 const icon=k=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
-const tabs=['Início','Calendário','Álbum','Planos','Nós'],types=['Momento','Evento','Plano','Gosto em comum','Boda']
+const tabs=['Início','Calendário','Álbum','Planos','Nós','História','Cápsula','Mapa','Playlist','Mural'],types=['Momento','Evento','Plano','Gosto em comum','Boda','Cápsula','Música','Lugar','Recadinho']
 const names=['Beijinho','Sorvete','Algodão-doce','Pipoca','Chocolate','Pluminha','Purpurina','Pompom','Pirulito','Pintinho','Chiclete','Papel']
 function iso(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,0),String(d.getDate()).padStart(2,0)].join('-')}
 const date=s=>new Date(s+'T12:00:00'),fmt=s=>date(s).toLocaleDateString('pt-BR'),today=()=>iso(new Date())
@@ -52,14 +63,31 @@ d.setDate(Math.min(num,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))
 return iso(d)
 }
 function title(n){return names[n-1]?'Bodas de '+names[n-1]:n+' meses juntos'}
+const photos=i=>i.photos||[i.photo].filter(Boolean)
+const locked=i=>i.kind===5&&i.day>today()
+const music=url=>typeof url==='string'&&/^https:\/\/[^\s]+$/i.test(url)
+function mapAt(k){
+ const box=document.querySelector('#map'+k)
+ box.innerHTML=box.innerHTML?'':'<iframe title="Local no mapa" referrerpolicy="no-referrer" src="https://maps.google.com/maps?output=embed&q='+encodeURIComponent(data.items[k].place)+'"></iframe>'
+}
 function cards(list,empty){
-return '<aside>'+(list.length?list.map(i=>`<article>${i.photo?'<img alt="Foto do casal" src="'+esc(i.photo)+'">':''}<div class=row><small>${types[i.kind]} · ${fmt(i.day)}</small><button onclick="edit(${data.items.indexOf(i)})">Editar</button></div><h3>${esc(i.title)}</h3><p>${esc(i.note)}</p>${i.kind===2?`<button class=on onclick="togglePlan(${data.items.indexOf(i)})">${i.done?'✓ Realizado · reabrir':'Marcar como realizado'}</button>`:''}</article>`).join(''):'<article>'+empty+'</article>')+'</aside>'
+return '<aside>'+(list.length?list.map(i=>{
+ const k=data.items.indexOf(i)
+ if(locked(i))return `<article><small>Cápsula do tempo</small><h3>${esc(i.title)}</h3>Abre em ${fmt(i.day)}<button class=on onclick="removeItem(${k})">Excluir</button></article>`
+ return `<article>
+ ${photos(i).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
+ <div class=row><small>${types[i.kind]} · ${fmt(i.day)} ${esc(i.time)}</small><button onclick="edit(${k})">Editar</button></div>
+ <h3>${esc(i.title)}</h3><p>${esc(i.note)}</p>
+ ${i.place?`<button class=on onclick="mapAt(${k})">${icon(7)}${esc(i.place)}</button><div id="map${k}"></div><a target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.place)}">Abrir no Google Maps ↗</a>`:''}
+ ${music(i.url)?`<a target="_blank" rel="noreferrer" href="${esc(i.url)}">♫ Ouvir música ↗</a>`:''}
+ ${i.kind===2?`<button class=on onclick="togglePlan(${k})">${i.done?'✓ Realizado · reabrir':'Marcar como realizado'}</button>`:''}</article>`
+}).join(''):'<article>'+empty+'</article>')+'</aside>'
 }
 function togglePlan(k){save({...data,items:data.items.map((i,j)=>j===k?{...i,done:!i.done}:i)})}
 function shiftMonth(n){let d=date(day);d.setDate(1);d.setMonth(d.getMonth()+n);day=iso(d);render()}
 function render(){
 document.querySelector('nav').innerHTML=tabs.map((t,k)=>`<button class="${page===k?'on':''}" onclick="page=${k};render()">${icon(k)}${t}</button>`).join('')
-let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)),start=data.start,next=1
+let items=[...data.items].sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||"").localeCompare(a.time||"")||data.items.indexOf(b)-data.items.indexOf(a)),start=data.start,next=1
 if(start)while(boda(next)<today())next++
 let days=start?Math.round((date(today())-date(start))/86400000):0
 if(page===0)main.innerHTML=`<section>
@@ -73,13 +101,19 @@ if(page===1){
 let first=day.slice(0,8)+'01',d=date(first),cells='<span></span>'.repeat(d.getDay()),ann=''
 if(start){let s=date(start),n=(d.getFullYear()-s.getFullYear())*12+d.getMonth()-s.getMonth();if(n>0)ann=boda(n)}
 while(iso(d).slice(0,7)===day.slice(0,7)){
-let v=iso(d);cells+=`<button class="${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="day='${v}';render()">${d.getDate()}${ann===v?'♡':''}</button>`;d.setDate(d.getDate()+1)}
+let v=iso(d);cells+=`<button class="${day===v?'on':''} ${items.some(i=>i.day===v)||ann===v?'marked':''}" onclick="day='${v}';render();edit()">${d.getDate()}${ann===v?'♡':''}</button>`;d.setDate(d.getDate()+1)}
 main.innerHTML=`<article><div class=row><button onclick="shiftMonth(-1)">←</button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button onclick="shiftMonth(1)">→</button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row>${fmt(day)} ${ann===day?'♡ Bodas':''}<button class=on onclick="edit()">＋ Evento</button></div></article>`+cards(items.filter(i=>i.day===day),'Nenhum registro neste dia.')
 }
-if(page===2)main.innerHTML='<h2>Nosso álbum</h2>'+cards(items.filter(i=>i.photo),'As fotos de todos os registros aparecem aqui. <button class=on onclick="edit()">Adicionar foto</button>')
+if(page===2)main.innerHTML='<h2>Nosso álbum</h2>'+cards(items.filter(i=>photos(i).length&&!locked(i)),'As fotos de todos os registros aparecem aqui. <button class=on onclick="edit()">Adicionar foto</button>')
 if(page===3)main.innerHTML='<h2>Planos a dois</h2>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos? <button class=on onclick="edit()">Criar plano</button>')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class=on onclick="profile()">Editar casal</button></div><div class=row><h3>Gostamos de…</h3><button onclick="edit()">＋ Adicionar</button></div>${cards(items.filter(i=>i.kind===3),'Músicas, filmes, comidas e lugares que amamos.')}
 <article><div class=row><h3>Bodas mês a mês</h3>${start?`<button onclick="year=Math.max(0,year-1);render()">←</button> Ano ${year+1} <button onclick="year++;render()">→</button>`:''}</div>${start?Array.from({length:12},(_,j)=>{let n=year*12+j+1,v=boda(n);return `<details ${next===n?'open':''}><summary>${n}º mês · ${title(n)} · ${fmt(v)}</summary><button class=on onclick="edit(-1,4,'${v}')">＋ Registrar comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
+if(page>=5){
+ const n=page-5
+ const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]
+ const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
+ main.innerHTML=`<h2>${['Linha do tempo','Cápsula do tempo','Mapa dos nossos lugares','Nossa playlist','Mural de recadinhos'][n]}</h2><p>${hints[n]}</p><button class=primary onclick="edit()">＋ ${['Momento','Cápsula','Lugar','Música','Recadinho'][n]}</button><div class="${n===0?'history':''}">${cards(lists[n],'Nenhum registro por aqui ainda.')}</div>`
+}
 }
 function show(html,submit){
 form.innerHTML='<div class=row><strong>RK ♡</strong><button type=button onclick="modal.close()">Fechar</button></div>'+html+'<button class=primary>Salvar</button>'
@@ -90,23 +124,54 @@ function profile(){
 show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value="${esc(data.couple)}" placeholder="R & K"></label><label>Estamos juntos desde<input required name=s type=date min=1900-01-01 max="${today()}" value="${data.start}"></label>`,f=>{year=0;save({...data,couple:f.get('c'),start:f.get('s')})})
 }
 function removeItem(k){if(confirm('Excluir este registro?'))save({...data,items:data.items.filter((_,j)=>j!==k)})}
-function edit(k=-1,kind=[0,1,0,2,3][page],v=page===1?day:today()){
-let i=data.items[k]||{day:v,kind}
-show(`<label>Tipo<select name=t>${types.map((t,j)=>`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
-<label>Título<input name=a required maxlength=120 value="${esc(i.title)}"></label><label>Data<input required type=date name=d value="${i.day}"></label><label>História ou detalhes<textarea name=n>${esc(i.note)}</textarea></label><label>Foto<input type=file name=p accept="image/*"></label>${i.photo?'<label><input type=checkbox name=r>Remover foto</label>':''}${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
-let photo=f.has('r')?'':i.photo,file=f.get('p')
-if(file.size){
-try{let pic=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(pic.width,pic.height))
-canvas.width=pic.width*scale;canvas.height=pic.height*scale;canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);photo=canvas.toDataURL('image/jpeg',.88);pic.close()}catch{return alert('Não foi possível ler a foto.')}}
-let items=data.items.slice()
-items[k<0?items.length:k]={...i,photo,kind:+f.get('t'),day:f.get('d'),title:f.get('a'),note:f.get('n')}
-save({...data,items})
-})
+function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8][page],v=page===1?day:today()){
+ const i=data.items[k]||{day:v,kind}
+ if(locked(i))return
+ show(`<label>Tipo<select name=t>${types.map((t,j)=>`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Título<input name=a required maxlength=120 value="${esc(i.title)}"></label>
+ <div class=row><label><span id=dateLabel>Data</span><input required type=date name=d value="${i.day}"></label>
+ <label id=hour>Hora<input type=time name=time value="${esc(i.time)}"></label></div>
+ <label><span id=description>Descrição</span><textarea rows=3 name=n>${esc(i.note)}</textarea></label>
+ <label id=locationField>Local ou endereço<input name=place placeholder="Lugar, cidade" value="${esc(i.place)}"></label>
+ <label id=song>Link da música<input name=url type=url pattern="https://.+" placeholder="https://…" value="${esc(i.url)}"></label>
+ <label>Adicionar fotos<input type=file multiple name=p accept="image/*"></label>
+ ${photos(i).map((src,j)=>`<label class=row><img style="width:75px" src="${esc(src)}"><input style="width:auto" type=checkbox name=r value="${j}">Remover foto ${j+1}</label>`).join('')}
+ <small id=warning>A mensagem e as fotos ficam ocultas até a data escolhida. A cópia de segurança contém o conteúdo sem criptografia.</small>
+ ${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
+ const t=+f.get('t'),files=f.getAll('p').filter(file=>file.size),pics=photos(i).filter((_,j)=>!f.getAll('r').includes(String(j)))
+ const btn=form.querySelector('.primary')
+ btn.disabled=true
+ try{
+ for(const file of files){
+ let pic=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(pic.width,pic.height))
+ canvas.width=pic.width*scale;canvas.height=pic.height*scale;canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);pics.push(canvas.toDataURL('image/jpeg',.88));pic.close()
+ }
+ }catch{return alert('Não foi possível ler uma das fotos.')}finally{btn.disabled=false}
+ if(!modal.open||!btn.isConnected)return
+ const items=data.items.slice()
+ items[k<0?items.length:k]={photos:pics,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),url:f.get('url'),done:i.done}
+ if(page===1)day=f.get('d')
+ save({...data,items})
+ })
+ const fields=form.elements
+ function sync(){
+ const t=+fields.t.value
+ for(const [name,visible,required] of [['place',[0,1,2,4,7].includes(t),t===7],['url',[0,1,4,6].includes(t),t===6],['time',t===1,false]]){
+ const el=fields[name];el.disabled=!visible;el.required=required;el.parentElement.hidden=!visible
+ }
+ form.querySelector('#warning').hidden=t!==5
+ form.querySelector('#dateLabel').textContent=t===5?'Abrir em':'Data'
+ form.querySelector('#description').textContent=t===5?'Carta para o futuro':t===8?'Recadinho':'Descrição'
+ fields.n.required=t===5||t===8
+ fields.d.min=t===5&&i.kind!==5||t===5&&k<0?iso(new Date(date(today()).getTime()+86400000)):''
+ if(fields.d.value<fields.d.min)fields.d.value=fields.d.min
+ }
+ fields.t.onchange=sync;sync()
 }
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='RK-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 restore.onchange=async e=>{
 try{let b=JSON.parse(await e.target.files[0].text()),valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(date(s))===s
-if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
+if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>(!i.photos||(Array.isArray(i.photos)&&i.photos.every(src=>typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
 if(confirm('Substituir todos os registros locais pelos desta cópia?'))save(b)
 }catch{alert('Cópia inválida.')}e.target.value=''}
 </script></html>
