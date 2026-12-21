@@ -198,6 +198,12 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .upcoming+aside p{margin:6px 0 0}
 .upcoming+aside p:empty{display:none}
 
+.mediaCount{display:inline-grid;place-items:center;vertical-align:middle;min-width:24px;aspect-ratio:1;padding:0 4px;border-radius:50%;background:#183f91;color:white;font:750 13px/1 Urbanist,sans-serif}
+.mediaCount.empty{background:#e9f2fe;color:#526f99}
+.switcher .mediaCount{margin-left:4px}
+.albumhead+.reel{user-select:none;overscroll-behavior-x:contain;cursor:grab}
+#viewer img{touch-action:pan-y pinch-zoom}
+
 </style>
 <header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
 <main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
@@ -281,6 +287,10 @@ function mapAt(k){
  const box=document.querySelector('#map'+k)
  box.innerHTML=box.innerHTML?'':'<iframe title="Local no mapa" referrerpolicy="no-referrer" src="https://maps.google.com/maps?output=embed&q='+encodeURIComponent(data.items[k].place)+'"></iframe>'
 }
+function mediaBadge(i){
+ const n=photos(i).length+(i.letter?1:0)
+ return `<span class="mediaCount${n?'':' empty'}" aria-label="${n} ${n===1?'mídia':'mídias'}">${n}</span>`
+}
 function cards(list,empty){
 return '<aside>'+(list.length?list.map(i=>{
  const k=data.items.indexOf(i)
@@ -289,7 +299,7 @@ return '<aside>'+(list.length?list.map(i=>{
  return `<article>
  ${photos(i).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
  <div class=row><small>${page===1?esc(i.time):fmt(i.day)+(page===0&&i.kind===1&&i.time?' · '+esc(i.time):'')}</small><button ${page===4&&!editingUs?'hidden':''} class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button></div>
- <h3>${esc(i.title)}</h3>${i.kind===9?ratings(i):''}<p>${esc(i.note)}</p>
+ <h3>${esc(i.title)}${i.kind===1&&page!==1?' '+mediaBadge(i):''}</h3>${i.kind===9?ratings(i):''}<p>${esc(i.note)}</p>
  ${i.place?`<button class=on onclick="mapAt(${k})">${icon(7)}${esc(i.place)}</button><div id="map${k}"></div>`:''}
  ${music(i.url)?`<a target="_blank" rel="noreferrer" href="${esc(i.url)}">♫ Ouvir música ↗</a>`:''}
  ${i.kind===2?`<button class=on onclick="togglePlan(${k})">${i.done?'✓ Realizado · reabrir':'Marcar como realizado'}</button>`:''}</article>`
@@ -309,9 +319,9 @@ function dayCard(index=0,tab=0){
  const special=locked(i)||i.kind===8
  const pics=special?[]:photos(i)
  const selector=records.length>1?`<label>Registros do dia<select onchange="dayCard(+this.value)">${records.map((r,j)=>`<option value="${j}" ${j===index?'selected':''}>${j+1}. ${esc(r.time)} ${esc(r.title)}</option>`).join('')}</select></label>`:''
- const tabs=special?'':`<div class="switcher">${['Detalhes','Fotos ('+pics.length+')','Cartinha'].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
+ const tabs=special?'':`<div class="switcher">${['Detalhes','Mídias '+mediaBadge(i)].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
  form.innerHTML=`<div class=row><strong>${fmt(day)}</strong><button type=button onclick="modal.close()">Fechar</button></div>${selector}${tabs}
- ${tab===2?letterTab(i,k):tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')||'<p>Este registro ainda não tem fotos.</p>'}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>`:cards([i],'')}
+ ${tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')}${!pics.length&&!i.letter?'<p>Nenhuma mídia neste evento.</p>':''}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>${letterTab(i,k)}`:cards([i],'')}
  <button class=primary type=button onclick="modal.close();edit()">＋ Evento</button>`
  form.querySelectorAll('button').forEach(b=>b.type='button')
  if(!tab)form.querySelectorAll('article>img').forEach(img=>img.remove())
@@ -366,10 +376,29 @@ function viewPhoto(img){
  if(img.hasAttribute('data-album'))loadAlbumImage(img)
  viewer.innerHTML='<button aria-label="Fechar imagem">×</button><img alt="Imagem completa">'
  viewer.querySelector('img').src=img.src
- const reel=img.closest('.reel'),offset=reel?.scrollLeft,top=scrollY
+ const reel=img.closest('.reel'),top=scrollY
+ let offset=reel?.scrollLeft,slide=img.closest('.slide'),origin,dragged=false
+ const full=viewer.querySelector('img')
+ full.draggable=false
+ full.onpointerdown=e=>{origin=e;dragged=false}
+ full.onpointercancel=()=>{origin=null}
+ full.onpointerup=e=>{
+  if(!origin||!reel||!img.hasAttribute('data-album'))return
+  const dx=e.clientX-origin.clientX
+  if(Math.abs(dx)<32||Math.abs(dx)<Math.abs(e.clientY-origin.clientY))return
+  dragged=true
+  const next=dx<0?slide.nextElementSibling:slide.previousElementSibling
+  if(!next)return
+  slide=next
+  const photo=slide.querySelector('img')
+  loadAlbumImage(photo)
+  full.src=photo.src
+  offset=slide.offsetLeft-reel.firstElementChild.offsetLeft
+  reel.scrollTo({left:offset,behavior:'instant'})
+ }
  const browser=location.protocol.startsWith('http')&&location.hostname!=='rk.invalid'
  if(browser)history.pushState({rkPhoto:true},'')
- viewer.onclick=()=>viewer.close()
+ viewer.onclick=e=>{if(!dragged||e.target!==full)viewer.close()}
  viewer.onclose=()=>{
   if(browser&&history.state?.rkPhoto)history.back()
   if(reel?.isConnected)reel.scrollTo({left:offset,behavior:'instant'})
@@ -511,10 +540,15 @@ main.addEventListener('touchend',e=>{
  swipe=null
  if(Math.abs(x)>48&&Math.abs(x)>Math.abs(y)*1.6){if(e.cancelable)e.preventDefault();shiftMonth(x<0?1:-1)}
 },{passive:false})
+function reelIndex(el){
+ if(el.children.length<2)return 0
+ const step=el.children[1].getBoundingClientRect().left-el.children[0].getBoundingClientRect().left
+ return Math.max(0,Math.min(el.children.length-1,Math.round(el.scrollLeft/step)))
+}
 function albumEdit(){
  const el=main.querySelector('.reel')
  if(!el)return
- const idx=Math.round(el.scrollLeft/(el.children[0].offsetWidth+20))
+ const idx=reelIndex(el)
  const slide=el.children[idx]
  edit(+slide.dataset.record)
  const row=form.querySelectorAll('.thumb')[+slide.dataset.photo]
@@ -530,8 +564,7 @@ function openLetter(k){
  modal.showModal()
 }
 function updateReel(el){
- const step=el.children[0].offsetWidth+20
- const index=Math.round(el.scrollLeft/step)
+ const index=reelIndex(el)
  const controls=el.nextElementSibling
  controls.querySelector('output').textContent=(index+1)+' / '+el.children.length
  
@@ -555,7 +588,7 @@ function carousel(list,tracks=false){
  if(tracks)return [`<div class=slide><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
  <div class=record><div class=cover>${photos(i)[0]?`<img alt="Capa do disco" src="${esc(photos(i)[0])}">`:'♫'}</div></div>
  <a class=primary href="${esc(i.url)}" target="_blank" rel="noreferrer">▷ Ouvir</a> ${editBtn}<p>${esc(i.note)}</p></div>`]
- return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(photoTitle(i,j))}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(photoTitle(i,j))}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`)
+ return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(photoTitle(i,j))}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(photoTitle(i,j))}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`).reverse()
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
  return `<div class=reel tabindex=0 aria-label="${cinema?'Filmes':tracks?'Discos':'Fotografias'}" onscroll="updateReel(this)">${slides.join('')}</div>
@@ -574,7 +607,7 @@ function navIcon(k,active){
 let periods=true
 function groupAlbum(items){
  const groups=[]
- let position=items.reduce((n,i)=>n+(locked(i)?0:photos(i).length),0)
+ let position=0
  for(const item of items){
   if(locked(item)||!photos(item).length)continue
   const last=groups.at(-1)
@@ -582,8 +615,7 @@ function groupAlbum(items){
   if(gap>(periods?1:0))groups.push({first:item.day,last:item.day,pics:[]})
   const group=groups.at(-1)
   group.first=item.day
-  position-=photos(item).length
-  photos(item).forEach((src,j)=>group.pics.push({src,position:position+j,title:photoTitle(item,j)}))
+  for(let j=photos(item).length-1;j>=0;j--)group.pics.push({position:position++,title:photoTitle(item,j)})
  }
  if(!groups.length)return ''
  return `<div class=row><h3>Dias juntos</h3><button class=on onclick="periods=!periods;render()">${periods?'Separar por dia':'Juntar dias seguidos'}</button></div>`+groups.map(g=>`
@@ -592,7 +624,7 @@ function groupAlbum(items){
 }
 function jumpPhoto(position){
  const reel=main.querySelector('.reel')
- reel.scrollTo({left:position*(reel.children[0].offsetWidth+20),behavior:'instant'})
+ reel.scrollTo({left:reel.children[position].offsetLeft-reel.children[0].offsetLeft,behavior:'instant'})
  reel.scrollIntoView({block:'center'})
  viewPhoto(reel.children[position].querySelector('img'))
 }
@@ -607,9 +639,19 @@ function loadAlbumImage(img){
 function initAlbum(){
  const reel=main.querySelector('.reel')
  if(!reel)return
- const last=reel.lastElementChild
- loadAlbumImage(last.querySelector('img'))
- reel.scrollTo({left:reel.scrollWidth,behavior:'instant'})
+ loadAlbumImage(reel.querySelector('img'))
+ reel.scrollLeft=0
+ reel.ondragstart=()=>false
+ let startX
+ reel.onpointerdown=e=>{
+  startX=e.pointerType==='mouse'&&e.button===0?e.clientX:null
+ }
+ reel.onpointerup=e=>{
+  if(startX===null||Math.abs(e.clientX-startX)<28)return
+  const slide=reel.children[reelIndex(reel)+Math.sign(startX-e.clientX)]
+  if(slide)reel.scrollTo({left:slide.offsetLeft-reel.firstElementChild.offsetLeft,behavior:'smooth'})
+  reel.addEventListener('click',ev=>ev.stopPropagation(),{capture:true,once:true,signal:AbortSignal.timeout(350)})
+ }
  updateReel(reel)
  albumObserver=new IntersectionObserver(entries=>{
   for(const entry of entries){
@@ -623,7 +665,7 @@ function initAlbum(){
 function refreshShared(){
  const top=scrollY,reel=main.querySelector('.reel')
  const offset=reel?.scrollLeft||0
- const current=reel?.children[Math.round(offset/(reel.children[0].offsetWidth+20))]
+ const current=reel?.children[reelIndex(reel)]
  const id=current&&data.items[current.dataset.record]?.id
  const open=[...main.querySelectorAll('details')].map(d=>d.open)
  display()
@@ -633,7 +675,7 @@ function refreshShared(){
  const updated=main.querySelector('.reel')
  if(updated&&reel){
   const idx=id?[...updated.children].findIndex(s=>data.items[s.dataset.record]?.id===id&&s.dataset.photo===current.dataset.photo):-1
-  updated.scrollTo({left:idx<0?offset:idx*(updated.children[0].offsetWidth+20),behavior:'instant'})
+  updated.scrollTo({left:idx<0?offset:updated.children[idx].offsetLeft-updated.children[0].offsetLeft,behavior:'instant'})
   updateReel(updated)
  }
  scrollTo(0,top)
@@ -663,7 +705,7 @@ while(iso(d).slice(0,7)===day.slice(0,7)){
 let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v&&[0,1,4].includes(i.kind))?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
 main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?loveMark+esc(title(anniversary)):day===start?loveMark+'Nos conhecemos':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
-if(page===2){main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)).reverse())+groupAlbum(items);initAlbum()}
+if(page===2){main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))+groupAlbum(items);initAlbum()}
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class="${editingUs?'on':'pencil'}" aria-label="${editingUs?'Concluir':'Editar casal'}" onclick="editingUs=!editingUs;render()">${editingUs?'Concluir':pencil}</button></div>
 ${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontro</button>':''}

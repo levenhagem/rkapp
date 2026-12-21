@@ -47,3 +47,9 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .upcoming+aside h3{margin:3px 0 0;line-height:1.15}
 .upcoming+aside p{margin:6px 0 0}
 .upcoming+aside p:empty{display:none}
+
+.mediaCount{display:inline-grid;place-items:center;vertical-align:middle;min-width:24px;aspect-ratio:1;padding:0 4px;border-radius:50%;background:#183f91;color:white;font:750 13px/1 Urbanist,sans-serif}
+.mediaCount.empty{background:#e9f2fe;color:#526f99}
+.switcher .mediaCount{margin-left:4px}
+.albumhead+.reel{user-select:none;overscroll-behavior-x:contain;cursor:grab}
+#viewer img{touch-action:pan-y pinch-zoom}
