@@ -59,3 +59,11 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .letter p{white-space:pre-wrap;overflow-wrap:anywhere}
 #rkToast{width:min(91vw,390px);overflow-wrap:anywhere}
 .switcher button:last-child{flex:1.65;white-space:normal}
+
+.controls .albumArrow{display:none}
+@media (hover:hover) and (pointer:fine){
+ .albumhead+.reel{direction:rtl}
+ .albumhead+.reel .slide{direction:ltr}
+ .controls .albumArrow{display:grid;place-items:center;padding:0;border-radius:50%;background:#e1efff;color:#2346a1}
+ .controls .albumArrow:disabled{visibility:hidden}
+}

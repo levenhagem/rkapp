@@ -210,6 +210,14 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 #rkToast{width:min(91vw,390px);overflow-wrap:anywhere}
 .switcher button:last-child{flex:1.65;white-space:normal}
 
+.controls .albumArrow{display:none}
+@media (hover:hover) and (pointer:fine){
+ .albumhead+.reel{direction:rtl}
+ .albumhead+.reel .slide{direction:ltr}
+ .controls .albumArrow{display:grid;place-items:center;padding:0;border-radius:50%;background:#e1efff;color:#2346a1}
+ .controls .albumArrow:disabled{visibility:hidden}
+}
+
 </style>
 <header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast aria-live="polite" onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
 <main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
@@ -294,7 +302,7 @@ function mapAt(k){
  box.innerHTML=box.innerHTML?'':'<iframe title="Local no mapa" referrerpolicy="no-referrer" src="https://maps.google.com/maps?output=embed&q='+encodeURIComponent(data.items[k].place)+'"></iframe>'
 }
 function mediaBadge(i){
- const n=photos(i).length+extras(i).length
+ const n=([6,9].includes(i.kind)?0:photos(i).length)+extras(i).length
  return `<span class="mediaCount${n?'':' empty'}" aria-label="${n} ${n===1?'mídia':'mídias'}">${n}</span>`
 }
 function cards(list,empty){
@@ -303,9 +311,9 @@ return '<aside>'+(list.length?list.map(i=>{
  if(i.kind===8)return `<button class=envelope aria-label="Abrir carta: ${esc(i.title)}" onclick="openLetter(${k})"><b>${esc(i.title)}</b><small>${fmt(i.day)}${uid&&i.by?" · "+esc(person(i.by)):""} · ${i.reply?"Com resposta":"Abrir carta"}</small></button>`
  if(locked(i))return `<article><small>Cápsula do tempo</small><h3>${esc(i.title)}</h3>Abre em ${fmt(i.day)}<button class=on onclick="removeItem(${k})">Excluir</button></article>`
  return `<article>
- ${photos(i).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
+ ${([6,9].includes(i.kind)?[]:photos(i)).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
  <div class=row><small>${page===1?esc(i.time):fmt(i.day)+(page===0&&i.kind===1&&i.time?' · '+esc(i.time):'')}</small><button ${page===4&&!editingUs?'hidden':''} class=pencil aria-label="Editar" onclick="edit(${k})">${pencil}</button></div>
- <h3>${esc(i.title)}${i.kind===1&&page!==1?' '+mediaBadge(i):''}</h3>${i.kind===9?ratings(i):''}<p>${esc(i.note)}</p>
+ <h3>${esc(i.title)}</h3>${i.kind===9?ratings(i):''}<p>${esc(i.note)}</p>
  ${i.place?`<button class=on onclick="mapAt(${k})">${icon(7)}${esc(i.place)}</button><div id="map${k}"></div>`:''}
  ${music(i.url)?`<a target="_blank" rel="noreferrer" href="${esc(i.url)}">♫ Ouvir música ↗</a>`:''}
  ${i.kind===2?`<button class=on onclick="togglePlan(${k})">${i.done?'✓ Realizado · reabrir':'Marcar como realizado'}</button>`:''}</article>`
@@ -323,7 +331,7 @@ function dayCard(index=0,tab=0){
  const records=data.items.filter(i=>i.day===day).sort((a,b)=>(a.time||'').localeCompare(b.time||''))
  const i=records[index],k=data.items.indexOf(i)
  const special=locked(i)||i.kind===8
- const pics=special?[]:photos(i)
+ const pics=special||[6,9].includes(i.kind)?[]:photos(i)
  const selector=records.length>1?`<label>Registros do dia<select onchange="dayCard(+this.value)">${records.map((r,j)=>`<option value="${j}" ${j===index?'selected':''}>${j+1}. ${esc(r.time)} ${esc(r.title)}</option>`).join('')}</select></label>`:''
  const tabs=special?'':`<div class="switcher">${['Detalhes','Fotos ('+pics.length+')','Outras mídias ('+extras(i).length+')'].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
  form.innerHTML=`<div class=row><strong>${fmt(day)} ${special?"":mediaBadge(i)}</strong><button type=button onclick="modal.close()">Fechar</button></div>${selector}${tabs}
@@ -393,7 +401,7 @@ function viewPhoto(img){
   const dx=e.clientX-origin.clientX
   if(Math.abs(dx)<32||Math.abs(dx)<Math.abs(e.clientY-origin.clientY))return
   dragged=true
-  const next=dx<0?slide.nextElementSibling:slide.previousElementSibling
+  const next=dx*reelDirection(reel)<0?slide.nextElementSibling:slide.previousElementSibling
   if(!next)return
   slide=next
   const photo=slide.querySelector('img')
@@ -553,6 +561,11 @@ main.addEventListener('touchend',e=>{
  swipe=null
  if(Math.abs(x)>48&&Math.abs(x)>Math.abs(y)*1.6){if(e.cancelable)e.preventDefault();shiftMonth(x<0?1:-1)}
 },{passive:false})
+function reelDirection(el){return getComputedStyle(el).direction==='rtl'?-1:1}
+function moveAlbum(reel,delta){
+ const slide=reel.children[reelIndex(reel)+delta]
+ if(slide)reel.scrollTo({left:slide.offsetLeft-reel.firstElementChild.offsetLeft,behavior:'smooth'})
+}
 function reelIndex(el){
  if(el.children.length<2)return 0
  const step=el.children[1].getBoundingClientRect().left-el.children[0].getBoundingClientRect().left
@@ -592,6 +605,8 @@ function openLetter(k){
 function updateReel(el){
  const index=reelIndex(el)
  const controls=el.nextElementSibling
+ if(!controls)return
+ controls.querySelectorAll('.albumArrow').forEach(b=>b.disabled=!el.children[index+Number(b.dataset.step)])
  controls.querySelector('output').textContent=(index+1)+' / '+el.children.length
  
 }
@@ -667,6 +682,19 @@ function initAlbum(){
  if(!reel)return
  loadAlbumImage(reel.querySelector('img'))
  reel.scrollLeft=0
+ if(reel.children.length>1){
+  const controls=reel.nextElementSibling
+  for(const step of [1,-1]){
+   const button=document.createElement('button')
+   button.className='albumArrow'
+   button.dataset.step=step
+   button.setAttribute('aria-label',step===1?'Foto mais antiga':'Foto mais recente')
+   button.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${step===1?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`
+   button.onclick=()=>moveAlbum(reel,step)
+   if(step===1)controls.prepend(button)
+   else controls.append(button)
+  }
+ }
  reel.ondragstart=()=>false
  let startX
  reel.onpointerdown=e=>{
@@ -674,8 +702,7 @@ function initAlbum(){
  }
  reel.onpointerup=e=>{
   if(startX===null||Math.abs(e.clientX-startX)<28)return
-  const slide=reel.children[reelIndex(reel)+Math.sign(startX-e.clientX)]
-  if(slide)reel.scrollTo({left:slide.offsetLeft-reel.firstElementChild.offsetLeft,behavior:'smooth'})
+  moveAlbum(reel,Math.sign(startX-e.clientX)*reelDirection(reel))
   reel.addEventListener('click',ev=>ev.stopPropagation(),{capture:true,once:true,signal:AbortSignal.timeout(350)})
  }
  updateReel(reel)
@@ -731,7 +758,9 @@ while(iso(d).slice(0,7)===day.slice(0,7)){
 let v=iso(d);cells+=`<button aria-label="${fmt(v)}" class="${d.getDate()===12?'twelfth':''} ${day===v?'on':''} ${items.some(i=>i.day===v&&[0,1,4].includes(i.kind))?'marked':''}" onclick="chooseDay('${v}')">${d.getDate()}${d.getDate()===12||ann===v?'<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22C-8 8 7-2 12 6 17-2 32 8 12 22Z"/></svg>':''}</button>`;d.setDate(d.getDate()+1)}
 main.innerHTML=`<article class=calendar><div class=row><button class=month aria-label="Mês anterior" ${first==='2026-01-01'?'disabled':''} onclick="shiftMonth(-1)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${date(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3><button class=month aria-label="Próximo mês" onclick="shiftMonth(1)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class=grid>${[...'DSTQQSS'].map(x=>'<small>'+x+'</small>').join('')+cells}</div><div class=row><span>${ann===day?loveMark+esc(title(anniversary)):day===start?loveMark+'Nos conhecemos':''}</span><button class=on onclick="edit()">＋ Evento</button></div></article>`
 }
-if(page===2){main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${items.some(i=>!locked(i)&&photos(i).length)?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(items.filter(i=>!locked(i)))+groupAlbum(items);initAlbum()}
+if(page===2){
+ const album=items.filter(i=>i.kind!==6&&i.kind!==9&&!locked(i)&&photos(i).length)
+ main.innerHTML=`<div class="row albumhead"><h2>Nosso álbum</h2><div class=row>${album.length?`<button class=pencil aria-label="Editar foto atual" onclick="albumEdit()">${pencil}</button>`:''}<button class=primary onclick="edit()">＋ Fotos</button></div></div>`+carousel(album)+groupAlbum(album);initAlbum()}
 if(page===3)main.innerHTML='<div class=row><h2>Planos a dois</h2><button class=primary onclick="edit()">＋ Plano</button></div>'+cards(items.filter(i=>i.kind===2),'Um piquenique, uma viagem ou aprender a cozinhar juntos?')
 if(page===4)main.innerHTML=`<div class=row><h2>${esc(data.couple)||'Nós'}</h2><button class="${editingUs?'on':'pencil'}" aria-label="${editingUs?'Concluir':'Editar casal'}" onclick="editingUs=!editingUs;render()">${editingUs?'Concluir':pencil}</button></div>
 ${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontro</button>':''}
@@ -739,7 +768,7 @@ ${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontr
 <article><div class=row><h3>${loveMark}Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${year===0?'<p class=period>12/06/2026 a 12/06/2027</p>':''}${start?Array.from({length:year===0?13:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<div class=milestone><details ${next===n?'open':''}><summary>${loveMark}${n===13?"1º ano":year===0?n+"º mês":(year+1)+"º ano"}<br><strong>${esc(title(n))}</strong><br><small>${fmt(v)}</small></summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details><button ${editingUs?'':'hidden'} class=pencil aria-label="Editar boda de ${fmt(v)}" onclick="renameBoda(${n})">${pencil}</button></div>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
- const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]
+ const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]
  const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
  if(page===10)main.innerHTML='<div class=row><h2>Nosso cinema</h2><button class=primary onclick="edit()">＋ Filme</button></div>'+carousel(items.filter(i=>i.kind===9))
  else if(page===8)main.innerHTML='<div class=row><h2>Nossa playlist</h2><button class=primary onclick="edit()">＋ Música</button></div>'+carousel(lists[n],true)
@@ -1030,8 +1059,24 @@ async function sync(){
   if(again){again=false;setTimeout(sync,500)}
  }
 }
+function defaultAlerts(){
+ if(window.rkAndroidAlerts){
+  if(!localStorage.getItem('rk-alerts-requested')){
+   localStorage.setItem('rk-alerts-requested','1')
+   prompt('rk-enable','')
+  }
+ }else if(window.Notification?.permission==='default'){
+  const ask=e=>{
+   if(!e.isTrusted)return
+   document.removeEventListener('click',ask)
+   if(uid&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})
+  }
+  document.addEventListener('click',ask)
+ }
+}
 async function connect(user){
  uid=user.id;epoch++
+ defaultAlerts()
  const saved=await readCache(cacheKey())
  rows=saved?.rows||{};people=saved?.people||[]
  display();render();syncStatus()

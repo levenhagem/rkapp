@@ -214,8 +214,24 @@ async function sync(){
   if(again){again=false;setTimeout(sync,500)}
  }
 }
+function defaultAlerts(){
+ if(window.rkAndroidAlerts){
+  if(!localStorage.getItem('rk-alerts-requested')){
+   localStorage.setItem('rk-alerts-requested','1')
+   prompt('rk-enable','')
+  }
+ }else if(window.Notification?.permission==='default'){
+  const ask=e=>{
+   if(!e.isTrusted)return
+   document.removeEventListener('click',ask)
+   if(uid&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})
+  }
+  document.addEventListener('click',ask)
+ }
+}
 async function connect(user){
  uid=user.id;epoch++
+ defaultAlerts()
  const saved=await readCache(cacheKey())
  rows=saved?.rows||{};people=saved?.people||[]
  display();render();syncStatus()
