@@ -37,3 +37,13 @@ section.welcome{padding:clamp(18px,4vw,38px);isolation:isolate;background:linear
 main.quiet>*,main.quiet details[open]>aside{animation:none}
 .tiles img[data-album]{aspect-ratio:1}
 .dayGroup{content-visibility:auto;contain-intrinsic-size:auto 175px}
+
+.upcoming{margin-bottom:6px}
+.upcoming+aside{margin-top:6px}
+.upcoming+aside article{position:relative;padding:16px}
+.upcoming+aside .row,.upcoming+aside h3{padding-right:48px}
+.upcoming+aside .row{position:relative}
+.upcoming+aside .pencil{position:absolute;right:0;top:0}
+.upcoming+aside h3{margin:3px 0 0;line-height:1.15}
+.upcoming+aside p{margin:6px 0 0}
+.upcoming+aside p:empty{display:none}
