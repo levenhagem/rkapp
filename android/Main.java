@@ -71,6 +71,82 @@ public class Main extends Activity {
             .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(tap)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());
     }
+    static class Mondays {
+        static final java.util.TimeZone ZONE=java.util.TimeZone.getTimeZone("America/Sao_Paulo");
+        static java.util.Calendar date(int year,int month,int day){
+            java.util.Calendar c=java.util.Calendar.getInstance(ZONE);
+            c.clear();c.set(year,month-1,day,9,0,0);
+            return c;
+        }
+        static long next(long now){
+            java.util.Calendar c=date(2026,12,28);
+            while(c.getTimeInMillis()<=now)c.add(java.util.Calendar.DATE,7);
+            return c.getTimeInMillis();
+        }
+        static int number(long now,boolean authorized){
+            java.util.Calendar c=date(2026,12,21);
+            if(now<c.getTimeInMillis())return 0;
+            int n=50;
+            while(true){
+                c.add(java.util.Calendar.DATE,1);
+                if(now<c.getTimeInMillis()-9*3600000L)return n==50&&!authorized?0:n;
+                c.add(java.util.Calendar.DATE,6);
+                if(now<c.getTimeInMillis())return 0;
+                n++;
+            }
+        }
+    }
+    public static class Weekly extends android.content.BroadcastReceiver {
+        static boolean exact(AlarmManager a){
+            return android.os.Build.VERSION.SDK_INT<31||a.canScheduleExactAlarms();
+        }
+        @Override public void onReceive(android.content.Context c,Intent intent){
+            schedule(c,false);
+        }
+        static synchronized void schedule(android.content.Context c,boolean authorized){
+            android.content.SharedPreferences prefs=c.getSharedPreferences("rk",0);
+            AlarmManager alarms=c.getSystemService(AlarmManager.class);
+            PendingIntent alarm=PendingIntent.getBroadcast(c,28,new Intent(c,Weekly.class),PendingIntent.FLAG_IMMUTABLE);
+            if(!prefs.getBoolean("weekly",false)){alarms.cancel(alarm);return;}
+            long now=System.currentTimeMillis(),next=Mondays.next(now);
+            try{
+                if(exact(alarms))alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm);
+                else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm);
+            }catch(SecurityException denied){alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm);}
+            int n=Mondays.number(now,authorized);
+            NotificationManager manager=c.getSystemService(NotificationManager.class);
+            if(n<=prefs.getInt("lastMonday",0)||!manager.areNotificationsEnabled())return;
+            if(android.os.Build.VERSION.SDK_INT>=26){
+                manager.createNotificationChannel(new NotificationChannel("mondays","Nossas segundas",NotificationManager.IMPORTANCE_DEFAULT));
+                if(manager.getNotificationChannel("mondays").getImportance()==NotificationManager.IMPORTANCE_NONE)return;
+            }
+            String text="Hoje é a "+n+"ª segunda-feira de vocês desde que se conheceram! 💙";
+            Notification.Builder b=new Notification.Builder(c);
+            if(android.os.Build.VERSION.SDK_INT>=26)b.setChannelId("mondays");
+            PendingIntent tap=PendingIntent.getActivity(c,28,new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+            manager.notify(28,b.setContentTitle("Nossas segundas 💙").setContentText(text)
+                .setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true).setContentIntent(tap)
+                .setStyle(new Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE).build());
+            prefs.edit().putInt("lastMonday",n).apply();
+        }
+    }
+    String weekly(String command){
+        if("settings".equals(command)){
+            if(android.os.Build.VERSION.SDK_INT>=31)try{
+                startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));
+            }catch(Exception e){notice("Confira Alarmes e lembretes nas configurações do RK.");}
+        }else{
+            boolean enabled=!"off".equals(command);
+            getSharedPreferences("rk",0).edit().putBoolean("weekly",enabled).putBoolean("todayAuthorized","today".equals(command)).apply();
+            Weekly.schedule(this,"today".equals(command));
+            if(!enabled)notifications.cancel(28);
+        }
+        return Weekly.exact(getSystemService(AlarmManager.class))?"exact":"approx";
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==25)Weekly.schedule(this,getSharedPreferences("rk",0).getBoolean("todayAuthorized",false));
+    }
     void launch(){
         if(started||isDestroyed())return;
         started=true;
@@ -84,7 +160,7 @@ public class Main extends Activity {
         setContentView(web);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString()+" RKAlerts/1");
+        settings.setUserAgentString(settings.getUserAgentString()+" RKAlerts/1 RKWeekly/1");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -110,6 +186,7 @@ public class Main extends Activity {
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onJsPrompt(WebView view,String url,String msg,String value,JsPromptResult result){
                 if(!HOME.equals(url)||!HOME.equals(view.getUrl()))return false;
+                if("rk-weekly".equals(msg)){result.confirm(weekly(value));return true;}
                 if("rk-enable".equals(msg))enableAlerts();
                 else if("rk-note".equals(msg))mural(value);
                 else return false;
