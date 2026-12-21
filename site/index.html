@@ -204,8 +204,14 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .albumhead+.reel{user-select:none;overscroll-behavior-x:contain;cursor:grab}
 #viewer img{touch-action:pan-y pinch-zoom}
 
+.signature{font:600 26px/1.2 Caveat,cursive;text-align:right;color:#2346a1;overflow-wrap:anywhere;margin:8px 0 16px}
+.letter hr{border:0;border-top:1px dashed #aac6f0;margin:20px 0}
+.letter p{white-space:pre-wrap;overflow-wrap:anywhere}
+#rkToast{width:min(91vw,390px);overflow-wrap:anywhere}
+.switcher button:last-child{flex:1.65;white-space:normal}
+
 </style>
-<header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
+<header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast aria-live="polite" onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
 <main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
 <footer hidden><span id=cloudLabel>Só neste aparelho</span><br><button onclick="backup()">Baixar cópia</button> · <button onclick="restore.click()">Importar cópia</button><input hidden style="display:none" id=restore type=file accept=".json"></footer><nav aria-label="Navegação principal"></nav>
 <script>
@@ -288,13 +294,13 @@ function mapAt(k){
  box.innerHTML=box.innerHTML?'':'<iframe title="Local no mapa" referrerpolicy="no-referrer" src="https://maps.google.com/maps?output=embed&q='+encodeURIComponent(data.items[k].place)+'"></iframe>'
 }
 function mediaBadge(i){
- const n=photos(i).length+(i.letter?1:0)
+ const n=photos(i).length+extras(i).length
  return `<span class="mediaCount${n?'':' empty'}" aria-label="${n} ${n===1?'mídia':'mídias'}">${n}</span>`
 }
 function cards(list,empty){
 return '<aside>'+(list.length?list.map(i=>{
  const k=data.items.indexOf(i)
- if(i.kind===8)return `<button class=envelope aria-label="Abrir carta: ${esc(i.title)}" onclick="openLetter(${k})"><b>${esc(i.title)}</b><small>${fmt(i.day)}${uid&&i.by?" · "+esc(person(i.by)):""} · Abrir carta</small></button>`
+ if(i.kind===8)return `<button class=envelope aria-label="Abrir carta: ${esc(i.title)}" onclick="openLetter(${k})"><b>${esc(i.title)}</b><small>${fmt(i.day)}${uid&&i.by?" · "+esc(person(i.by)):""} · ${i.reply?"Com resposta":"Abrir carta"}</small></button>`
  if(locked(i))return `<article><small>Cápsula do tempo</small><h3>${esc(i.title)}</h3>Abre em ${fmt(i.day)}<button class=on onclick="removeItem(${k})">Excluir</button></article>`
  return `<article>
  ${photos(i).map(src=>'<img loading="lazy" alt="Foto do registro" src="'+esc(src)+'">').join('')}
@@ -319,9 +325,9 @@ function dayCard(index=0,tab=0){
  const special=locked(i)||i.kind===8
  const pics=special?[]:photos(i)
  const selector=records.length>1?`<label>Registros do dia<select onchange="dayCard(+this.value)">${records.map((r,j)=>`<option value="${j}" ${j===index?'selected':''}>${j+1}. ${esc(r.time)} ${esc(r.title)}</option>`).join('')}</select></label>`:''
- const tabs=special?'':`<div class="switcher">${['Detalhes','Mídias '+mediaBadge(i)].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
- form.innerHTML=`<div class=row><strong>${fmt(day)}</strong><button type=button onclick="modal.close()">Fechar</button></div>${selector}${tabs}
- ${tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')}${!pics.length&&!i.letter?'<p>Nenhuma mídia neste evento.</p>':''}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>${letterTab(i,k)}`:cards([i],'')}
+ const tabs=special?'':`<div class="switcher">${['Detalhes','Fotos ('+pics.length+')','Outras mídias ('+extras(i).length+')'].map((name,j)=>`<button type=button aria-pressed="${tab===j}" class="${tab===j?'on':''}" onclick="dayCard(${index},${j})">${name}</button>`).join('')}</div>`
+ form.innerHTML=`<div class=row><strong>${fmt(day)} ${special?"":mediaBadge(i)}</strong><button type=button onclick="modal.close()">Fechar</button></div>${selector}${tabs}
+ ${tab===2?extraTab(i,k):tab?`<h3>${esc(i.title)}</h3>${pics.map(src=>`<img alt="Foto do evento" src="${esc(src)}">`).join('')}${!pics.length?'<p>Nenhuma foto neste evento.</p>':''}<button type=button class="on" onclick="modal.close();edit(${k})">＋ Adicionar fotos</button>`:cards([i],'')}
  <button class=primary type=button onclick="modal.close();edit()">＋ Evento</button>`
  form.querySelectorAll('button').forEach(b=>b.type='button')
  if(!tab)form.querySelectorAll('article>img').forEach(img=>img.remove())
@@ -513,22 +519,29 @@ function photoEditor(entries){
   finally{saveBtn.disabled=pick.disabled=false;saveBtn.textContent='Salvar'}
  }
 }
-function letterTab(i,k){
- return `<h3>Cartinha</h3>${i.letter?`<img alt="Cartinha" src="${esc(i.letter)}"><button type=button onclick="changeLetter(${k})">Remover</button>`:'<p>Guarde aqui a foto de uma cartinha deste dia.</p>'}
- <label class=upload>${icon(2)}${i.letter?'Trocar foto':'Anexar cartinha'}<input type=file multiple accept="image/*" onchange="changeLetter(${k},this)"></label>`
+function extras(i){return [i.letter,...(i.attachments||[])].filter(Boolean)}
+function extraTab(i,k){
+ return `<h3>${esc(i.title)}</h3>${extras(i).map((src,j)=>`<img alt="Anexo ${j+1}" src="${esc(src)}"><button type=button onclick="removeExtra(${k},${j})">Remover</button>`).join('')}
+ <label class=upload>${icon(2)}Anexar imagens<input type=file multiple accept="image/*" onchange="addExtras(${k},this)"></label>`
 }
-async function changeLetter(k,input){
- const original=data.items[k]
- const write=letter=>{
-  if(data.items[k]!==original)return
-  const items=data.items.slice()
-  items[k]={...original,letter}
-  save({...data,items})
- }
- if(!input)return message('Remover a foto da cartinha?',()=>write(null),'Remover')
- if(input.files.length!==1)return message('Escolha uma foto por cartinha.')
- try{const src=await jpeg(input.files[0]);if(input.isConnected&&modal.open)write(src)}
- catch{message('Não foi possível abrir a foto.')}
+function writeExtras(i,files){
+ if(!data.items.includes(i))return
+ const [letter=null,...attachments]=files
+ save({...data,items:data.items.map(item=>item===i?{...i,letter,attachments}:item)})
+}
+function removeExtra(k,j){
+ const i=data.items[k]
+ message('Remover este anexo?',()=>writeExtras(i,extras(i).filter((_,n)=>n!==j)),'Remover')
+}
+async function addExtras(k,input){
+ const i=data.items[k],files=extras(i)
+ if(!input.files.length)return
+ input.disabled=true
+ try{
+  for(const file of input.files)files.push(await jpeg(file))
+  if(input.isConnected&&modal.open)writeExtras(i,files)
+ }catch{message('Não foi possível abrir a imagem.')}
+ finally{input.disabled=false;input.value=''}
 }
 let swipe
 main.addEventListener('touchstart',e=>{
@@ -559,9 +572,22 @@ function albumEdit(){
  }
 }
 function openLetter(k){
- const i=data.items[k]
- form.innerHTML=`<div class="letter"><div class=row><small>${fmt(i.day)}</small><button type=button onclick="modal.close()">Fechar</button></div><h3>${esc(i.title)}</h3><p>${esc(i.note)}</p><button class=pencil aria-label="Editar" type=button onclick="modal.close();edit(${k})">${pencil}</button></div>`
- modal.showModal()
+ const i=data.items[k],r=i.reply
+ const canReply=uid&&i.by&&uid!==i.by&&!r
+ form.innerHTML=`<div class="letter"><div class=row><small>${fmt(i.day)}</small><button type=button onclick="modal.close()">Fechar</button></div><h3>${esc(i.title)}</h3><p>${esc(i.note)}</p>
+ <div class=signature>— ${esc(uid&&i.by?person(i.by):'Você')} ♡</div>
+ ${!uid||uid===i.by?`<button class=pencil aria-label="Editar" type=button onclick="modal.close();edit(${k})">${pencil}</button>`:''}
+ ${r?`<hr><h3>Resposta</h3><p>${esc(r.text)}</p><div class=signature>— ${esc(uid?person(r.by):r.name)} ♡</div>`:''}
+ ${canReply?`<label>Sua resposta<textarea class=hand name=n rows=3 required maxlength=3000 placeholder="Escreva aqui…"></textarea></label><button class=primary>Enviar resposta</button>`:''}</div>`
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(!canReply||!uid||uid===i.by||i.reply||!data.items.includes(i)||!validate())return
+  const reply={by:uid,name:person(uid),text:form.elements.n.value.trim()}
+  form.querySelector('.primary').disabled=true
+  save({...data,items:data.items.map(item=>item===i?{...i,reply}:item)})
+ }
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
 }
 function updateReel(el){
  const index=reelIndex(el)
@@ -734,6 +760,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const i=data.items[k]||{day:v,kind}
  const entries=photos(i).map((src,j)=>({src,crop:i.crops?.[j],caption:i.captions?.[j]||''}))
  if(locked(i))return
+ if(uid&&i.kind===8&&i.by&&uid!==i.by)return openLetter(k)
  show(`<h3 id=editHeading></h3><label ${k>=0||i.kind>=8?'hidden':''}>Tipo<select name=t>${types.map((t,j)=>j>=8&&i.kind!==j?'':`<option value=${j} ${j===i.kind?'selected':''}>${t}</option>`).join('')}</select></label>
  <label><span id=titleText>Título</span><input name=a required maxlength=120 value="${esc(i.title)}"></label>
  <div class=row><label><span id=dateLabel>Data</span><input required type=date name=d value="${i.day}"></label>
@@ -750,7 +777,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const t=k>=0?i.kind:+f.get('t')
  if(page===2&&k<0&&!entries.length)return message('Escolha uma foto para o álbum.')
  const items=data.items.slice()
- items[k<0?items.length:k]={id:i.id,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
+ items[k<0?items.length:k]={id:i.id,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,attachments:i.attachments,reply:i.reply,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
  if(page===1)day=f.get('d')
  save({...data,items})
  })
@@ -784,9 +811,10 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='RK-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 restore.onchange=async e=>{
 try{let b=JSON.parse(await e.target.files[0].text()),valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(date(s))===s
-if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>(!i.letter||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.letter))&&(!i.photos||(Array.isArray(i.photos)&&i.photos.every(src=>typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
+if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>(!i.attachments||(Array.isArray(i.attachments)&&i.attachments.every(src=>typeof src==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&(!i.letter||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.letter))&&(!i.photos||(Array.isArray(i.photos)&&i.photos.every(src=>typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
 if(uid)importLocal(b);else message('Substituir todos os registros locais pelos desta cópia?',()=>save(b),'Substituir')
 }catch{message('Cópia inválida.')}e.target.value=''}
+window.rkAndroidAlerts=location.hostname==="rk.invalid"&&navigator.userAgent.includes("RKAlerts/1")
 const sb=window.supabase?.createClient('https://rmwbyxyydrdnclwtxupw.supabase.co','sb_publishable_XdISawIPy0Ur1tJdhHLVQg_Xyv_D4oH',{auth:{detectSessionInUrl:false,storageKey:'rk-couple-v1'}})
 const empty=()=>({couple:'',start:'',items:[]})
 let uid='',rows={},people=[],local,connected=false,busy=false,again=false,epoch=0,stream,notice='',saveTail=Promise.resolve()
@@ -887,6 +915,7 @@ async function pack(doc){
   packed.photos=[]
   for(const src of photos(doc))packed.photos.push(await media(src))
  }
+ if(doc.attachments){packed.attachments=[];for(const src of doc.attachments)packed.attachments.push(await media(src))}
  if(doc.letter)packed.letter=await media(doc.letter)
  return packed
 }
@@ -907,13 +936,31 @@ async function unpack(doc,id){
  const copy={...doc}
  delete copy.photo
  if(doc.photos)copy.photos=await Promise.all(doc.photos.map(fetchPhoto))
+ if(doc.attachments)copy.attachments=await Promise.all(doc.attachments.map(fetchPhoto))
  if(doc.letter)copy.letter=await fetchPhoto(doc.letter)
  return copy
 }
-function alertNote(){
+let toastTimer
+function alertNote(text){
  const toast=document.querySelector('#rkToast')
+ toast.textContent=text
  toast.hidden=false
- setTimeout(()=>toast.hidden=true,5500)
+ clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>toast.hidden=true,8000)
+ if(window.rkAndroidAlerts)prompt('rk-note',text)
+ else if(document.hidden&&window.Notification?.permission==='granted'){
+  try{const n=new Notification('RK • Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
+ }
+}
+function enableAlerts(){
+ if(window.rkAndroidAlerts)prompt('rk-enable','')
+ else if(window.Notification)Notification.requestPermission().then(v=>message(v==='granted'?'Avisos ativados neste navegador.':'Permita notificações nas configurações do navegador.'))
+}
+function muralNotice(r,old,user){
+ const doc=r.payload
+ if(doc?.kind!==8)return
+ if(!old&&r.author!==user)return person(r.author)+' escreveu um recadinho no mural! 💙'
+ if(doc.reply&&!old?.doc?.reply&&r.author===user&&doc.reply.by!==user)return person(doc.reply.by)+' respondeu ao seu recadinho! 💙'
 }
 async function sync(){
  if(!uid||!sb)return
@@ -932,8 +979,9 @@ async function sync(){
    if(batch.length<250)break
   }
   if(mark!==epoch)return
-  let changed=people.length!==members.length||members.some((m,i)=>m.id!==people[i]?.id||m.name!==people[i]?.name),note=false,conflict=false
+  let changed=people.length!==members.length||members.some((m,i)=>m.id!==people[i]?.id||m.name!==people[i]?.name),conflict=false
   let visibleChange=changed
+  const alerts=[]
   for(const r of remote){
    const old=target[r.id]
    if(old?.base===r.version)continue
@@ -949,7 +997,7 @@ async function sync(){
      continue
     }else conflict=true
    }
-   if(connected&&!old&&r.payload?.kind===8&&r.author!==uid)note=true
+   if(connected||people.length)alerts.push([r,old])
    visibleChange=true
    target[r.id]={doc:await unpack(r.payload,r.id),base:r.version,author:r.author}
    changed=true
@@ -970,7 +1018,8 @@ async function sync(){
    if(mark!==epoch)return
    rows=target;people=members
    if(visibleChange)refreshShared()
-   if(note)alertNote()
+   const notices=alerts.map(([r,old])=>muralNotice(r,old,uid)).filter(Boolean)
+   if(notices.length)alertNote(notices.length===1?notices[0]:notices.length+' novidades no mural! 💙')
    if(conflict)message('Houve duas alterações no mesmo registro. Confira a versão compartilhada e as cópias offline.')
   }
   connected=true
@@ -1112,6 +1161,7 @@ function account(){
  ${people.filter(p=>p.id!==uid).map(p=>`<div class=member>${value('profile:'+p.id)?.photos?.[0]?`<img src="${esc(value('profile:'+p.id).photos[0])}" alt="Perfil">`:'♡'} ${esc(p.name)}</div>`).join('')}
  ${people.length===1&&people[0].slot===1?'<button type=button class=primary onclick="invite()">Gerar convite</button>':''}
  ${(local.items.length||local.start||local.bodaNames)&&local.sharedWith!==uid?`<button type=button class=on onclick="importLocal()">Compartilhar dados locais (${local.items.length})</button>`:''}
+ ${window.rkAndroidAlerts||window.Notification?'<button type=button onclick="enableAlerts()">Ativar avisos do mural</button>':""}
  <button type=button onclick="modal.close();sync()">Sincronizar agora</button>`}
  <h3>Cópia dos registros</h3><div class=row><button type=button class=on onclick="backup()">Baixar cópia</button><button type=button class=on onclick="restore.click()">Importar cópia</button></div>
  <label class=upload>Ilustração do início neste aparelho<input type=file multiple accept="image/*" onchange="setCover(this)"></label>

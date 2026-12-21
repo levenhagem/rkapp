@@ -1,3 +1,4 @@
+window.rkAndroidAlerts=location.hostname==="rk.invalid"&&navigator.userAgent.includes("RKAlerts/1")
 const sb=window.supabase?.createClient('https://rmwbyxyydrdnclwtxupw.supabase.co','sb_publishable_XdISawIPy0Ur1tJdhHLVQg_Xyv_D4oH',{auth:{detectSessionInUrl:false,storageKey:'rk-couple-v1'}})
 const empty=()=>({couple:'',start:'',items:[]})
 let uid='',rows={},people=[],local,connected=false,busy=false,again=false,epoch=0,stream,notice='',saveTail=Promise.resolve()
@@ -98,6 +99,7 @@ async function pack(doc){
   packed.photos=[]
   for(const src of photos(doc))packed.photos.push(await media(src))
  }
+ if(doc.attachments){packed.attachments=[];for(const src of doc.attachments)packed.attachments.push(await media(src))}
  if(doc.letter)packed.letter=await media(doc.letter)
  return packed
 }
@@ -118,13 +120,31 @@ async function unpack(doc,id){
  const copy={...doc}
  delete copy.photo
  if(doc.photos)copy.photos=await Promise.all(doc.photos.map(fetchPhoto))
+ if(doc.attachments)copy.attachments=await Promise.all(doc.attachments.map(fetchPhoto))
  if(doc.letter)copy.letter=await fetchPhoto(doc.letter)
  return copy
 }
-function alertNote(){
+let toastTimer
+function alertNote(text){
  const toast=document.querySelector('#rkToast')
+ toast.textContent=text
  toast.hidden=false
- setTimeout(()=>toast.hidden=true,5500)
+ clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>toast.hidden=true,8000)
+ if(window.rkAndroidAlerts)prompt('rk-note',text)
+ else if(document.hidden&&window.Notification?.permission==='granted'){
+  try{const n=new Notification('RK • Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
+ }
+}
+function enableAlerts(){
+ if(window.rkAndroidAlerts)prompt('rk-enable','')
+ else if(window.Notification)Notification.requestPermission().then(v=>message(v==='granted'?'Avisos ativados neste navegador.':'Permita notificações nas configurações do navegador.'))
+}
+function muralNotice(r,old,user){
+ const doc=r.payload
+ if(doc?.kind!==8)return
+ if(!old&&r.author!==user)return person(r.author)+' escreveu um recadinho no mural! 💙'
+ if(doc.reply&&!old?.doc?.reply&&r.author===user&&doc.reply.by!==user)return person(doc.reply.by)+' respondeu ao seu recadinho! 💙'
 }
 async function sync(){
  if(!uid||!sb)return
@@ -143,8 +163,9 @@ async function sync(){
    if(batch.length<250)break
   }
   if(mark!==epoch)return
-  let changed=people.length!==members.length||members.some((m,i)=>m.id!==people[i]?.id||m.name!==people[i]?.name),note=false,conflict=false
+  let changed=people.length!==members.length||members.some((m,i)=>m.id!==people[i]?.id||m.name!==people[i]?.name),conflict=false
   let visibleChange=changed
+  const alerts=[]
   for(const r of remote){
    const old=target[r.id]
    if(old?.base===r.version)continue
@@ -160,7 +181,7 @@ async function sync(){
      continue
     }else conflict=true
    }
-   if(connected&&!old&&r.payload?.kind===8&&r.author!==uid)note=true
+   if(connected||people.length)alerts.push([r,old])
    visibleChange=true
    target[r.id]={doc:await unpack(r.payload,r.id),base:r.version,author:r.author}
    changed=true
@@ -181,7 +202,8 @@ async function sync(){
    if(mark!==epoch)return
    rows=target;people=members
    if(visibleChange)refreshShared()
-   if(note)alertNote()
+   const notices=alerts.map(([r,old])=>muralNotice(r,old,uid)).filter(Boolean)
+   if(notices.length)alertNote(notices.length===1?notices[0]:notices.length+' novidades no mural! 💙')
    if(conflict)message('Houve duas alterações no mesmo registro. Confira a versão compartilhada e as cópias offline.')
   }
   connected=true
@@ -323,6 +345,7 @@ function account(){
  ${people.filter(p=>p.id!==uid).map(p=>`<div class=member>${value('profile:'+p.id)?.photos?.[0]?`<img src="${esc(value('profile:'+p.id).photos[0])}" alt="Perfil">`:'♡'} ${esc(p.name)}</div>`).join('')}
  ${people.length===1&&people[0].slot===1?'<button type=button class=primary onclick="invite()">Gerar convite</button>':''}
  ${(local.items.length||local.start||local.bodaNames)&&local.sharedWith!==uid?`<button type=button class=on onclick="importLocal()">Compartilhar dados locais (${local.items.length})</button>`:''}
+ ${window.rkAndroidAlerts||window.Notification?'<button type=button onclick="enableAlerts()">Ativar avisos do mural</button>':""}
  <button type=button onclick="modal.close();sync()">Sincronizar agora</button>`}
  <h3>Cópia dos registros</h3><div class=row><button type=button class=on onclick="backup()">Baixar cópia</button><button type=button class=on onclick="restore.click()">Importar cópia</button></div>
  <label class=upload>Ilustração do início neste aparelho<input type=file multiple accept="image/*" onchange="setCover(this)"></label>

@@ -53,3 +53,9 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .switcher .mediaCount{margin-left:4px}
 .albumhead+.reel{user-select:none;overscroll-behavior-x:contain;cursor:grab}
 #viewer img{touch-action:pan-y pinch-zoom}
+
+.signature{font:600 26px/1.2 Caveat,cursive;text-align:right;color:#2346a1;overflow-wrap:anywhere;margin:8px 0 16px}
+.letter hr{border:0;border-top:1px dashed #aac6f0;margin:20px 0}
+.letter p{white-space:pre-wrap;overflow-wrap:anywhere}
+#rkToast{width:min(91vw,390px);overflow-wrap:anywhere}
+.switcher button:last-child{flex:1.65;white-space:normal}

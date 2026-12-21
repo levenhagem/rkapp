@@ -1,5 +1,5 @@
 package io.github.levenhagem.rkapp;
-import android.app.Activity;
+import android.app.*;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
@@ -49,6 +49,28 @@ public class Main extends Activity {
             }finally{c.disconnect();}
         }catch(IOException ignored){}
     }
+    NotificationManager notifications;
+    void enableAlerts(){
+        getSharedPreferences("rk",0).edit().putBoolean("alerts",true).apply();
+        if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},25);
+            return;
+        }
+        notice(notifications.areNotificationsEnabled()?"Avisos do mural ativados":"Permita notificações nas configurações do RK");
+    }
+    void mural(String text){
+        if(!getSharedPreferences("rk",0).getBoolean("alerts",false)||!notifications.areNotificationsEnabled())return;
+        Intent intent=new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap=PendingIntent.getActivity(this,25,intent,PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b=new Notification.Builder(this);
+        if(android.os.Build.VERSION.SDK_INT>=26){
+            notifications.createNotificationChannel(new NotificationChannel("mural","Mural",NotificationManager.IMPORTANCE_DEFAULT));
+            b.setChannelId("mural");
+        }
+        notifications.notify(25,b.setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("RK • Mural")
+            .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(tap)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());
+    }
     void launch(){
         if(started||isDestroyed())return;
         started=true;
@@ -56,11 +78,13 @@ public class Main extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        notifications=getSystemService(NotificationManager.class);
         getWindow().setStatusBarColor(0xff4169e1);
         web=new WebView(this);
         setContentView(web);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setUserAgentString(settings.getUserAgentString()+" RKAlerts/1");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -84,6 +108,14 @@ public class Main extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onJsPrompt(WebView view,String url,String msg,String value,JsPromptResult result){
+                if(!HOME.equals(url)||!HOME.equals(view.getUrl()))return false;
+                if("rk-enable".equals(msg))enableAlerts();
+                else if("rk-note".equals(msg))mural(value);
+                else return false;
+                result.confirm("");
+                return true;
+            }
             @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
                 if(chooser!=null)chooser.onReceiveValue(null);
                 chooser=cb;
