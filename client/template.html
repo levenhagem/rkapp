@@ -690,7 +690,7 @@ ${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontr
 <article><div class=row><h3>${loveMark}Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${year===0?'<p class=period>12/06/2026 a 12/06/2027</p>':''}${start?Array.from({length:year===0?13:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<div class=milestone><details ${next===n?'open':''}><summary>${loveMark}${n===13?"1º ano":year===0?n+"º mês":(year+1)+"º ano"}<br><strong>${esc(title(n))}</strong><br><small>${fmt(v)}</small></summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details><button ${editingUs?'':'hidden'} class=pencil aria-label="Editar boda de ${fmt(v)}" onclick="renameBoda(${n})">${pencil}</button></div>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
- const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&(music(i.url)||i.kind===6&&i.audioId)&&!locked(i)),items.filter(i=>i.kind===8)]
+ const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&(music(i.url)||i.kind===6&&(i.audioId||i.sharedAudio))&&!locked(i)),items.filter(i=>i.kind===8)]
  const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
  if(page===10)main.innerHTML='<div class=row><h2>Nosso cinema</h2><button class=primary onclick="edit()">＋ Filme</button></div>'+carousel(items.filter(i=>i.kind===9))
  else if(page===8)main.innerHTML=`<div class="row musicHead"><h2>Nossa playlist</h2><div class=row>${lists[n].length?'<button class=pencil aria-label="Editar música atual" onclick="editCurrentTrack()">'+pencil+'</button>':''}<button class=primary onclick="edit()">＋ Música</button></div></div>`+carousel(lists[n],true)
@@ -721,7 +721,7 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  <label><span id=description>Descrição</span><textarea rows=3 name=n>${esc(i.note)}</textarea></label>
  <label id=locationField>Local ou endereço<input name=place placeholder="Lugar, cidade" value="${esc(i.place)}"></label>
  <label>Artista<input name=artist maxlength=100 value="${esc(i.artist)}"></label>
- <div id=audioBox hidden><label class=upload>♫ <span id=audioTitle>${i.audioId?'Escolher outro áudio':'Escolher áudio'}</span><input type=file name=trackFile accept="audio/*"></label><small>O arquivo fica só neste aparelho e não entra na cópia. Para ouvir nos dois aparelhos, use um link direto de áudio.</small>
+ <div id=audioBox hidden><label class=upload>♫ <span id=audioTitle>${i.audioId?'Escolher outro áudio':'Escolher áudio'}</span><input type=file name=trackFile accept="audio/*"></label><small>${i.sharedAudio?'Áudio compartilhado com o casal. Um arquivo escolhido aqui terá prioridade só neste aparelho.':'O arquivo escolhido fica só neste aparelho. Para ouvir nos dois aparelhos, use um link direto de áudio.'}</small>
  ${i.audioId?'<button type=button id=detach>Desvincular arquivo</button>':''}</div>
  <label id=song>Link da música ou áudio direto<input name=url type=url pattern="https://.+" placeholder="https://…" value="${esc(i.url)}"></label>
  <div ${i.kind===8?'hidden':''}><label class=upload><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5"/></svg><span id=uploadText></span><input type=file multiple name=p accept="image/*"></label>
@@ -739,10 +739,10 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
    if(!picker.isConnected||!modal.open)return
    audioId=key
   }
-  if(!audioId&&!f.get('url'))return message('Escolha um áudio ou informe o link da música.')
+  if(!audioId&&!i.sharedAudio&&!f.get('url'))return message('Escolha um áudio ou informe o link da música.')
  }
  const items=data.items.slice()
- items[k<0?items.length:k]={id:i.id,audioId:t===6?audioId:undefined,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,attachments:i.attachments,reply:i.reply,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
+ items[k<0?items.length:k]={id:i.id,sharedAudio:i.sharedAudio,audioId:t===6?audioId:undefined,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,attachments:i.attachments,reply:i.reply,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
  if(page===1)day=f.get('d')
  save({...data,items})
  })

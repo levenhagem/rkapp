@@ -75,7 +75,7 @@ function stepTrack(button,step){
  next.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})
  playTrack(next.querySelector('.listen'))
 }
-function adjustVolume(){deck.volume=Math.min(1,deck.currentTime/3)}
+function adjustVolume(){deck.volume=Math.min(1,deck.currentTime/1.5)}
 deck.onplaying=()=>{
  if(!activeTrack||deck.paused)return
  focusTrack(activeTrack)
@@ -95,6 +95,23 @@ deck.onended=()=>{
  stopDeck()
  if(next){next.scrollIntoView({block:'nearest',inline:'center'});playTrack(next.querySelector('.listen'))}
 }
+async function trackAudio(item){
+ const local=item.audioId&&await readCache(audioKey(item.audioId))
+ if(local)return local
+ const path=item.sharedAudio,user=uid
+ if(!user||!sb||!/^[a-f0-9]{64}\.mp3$/.test(path))return null
+ const key=audioKey(path)
+ const cached=await readCache(key)
+ if(cached)return cached
+ try{
+  const blob=result(await sb.storage.from('rk-audio').download(path))
+  const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())
+  const hex=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+  if(uid!==user||hex+'.mp3'!==path)return null
+  persist(key,blob).catch(()=>{})
+  return blob
+ }catch{return null}
+}
 async function playTrack(button){
  const card=button.closest('.track'),item=data.items[card.dataset.index]
  if(card===activeTrack&&!deck.paused){deck.pause();return}
@@ -104,7 +121,7 @@ async function playTrack(button){
   if(activeTrack!==card||!deck.hasAttribute('src')){
    stopDeck();activeTrack=card
    status.textContent='Carregando…'
-   const file=item.audioId?await readCache(audioKey(item.audioId)):null
+   const file=await trackAudio(item)
    if(card!==activeTrack)return
    const embed=trackEmbed(item.url)
    if(!file&&embed){
@@ -114,7 +131,7 @@ async function playTrack(button){
     card.querySelector('.provider').append(frame)
     card.classList.add('embedded','spinning');focusTrack(card)
     button.textContent='×';button.setAttribute('aria-label','Fechar player')
-    status.textContent='Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
+    status.textContent=item.sharedAudio?'Áudio indisponível agora. Usando o link original.':'Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
     frame.onload=()=>{if(frame.isConnected&&embed.includes('youtube'))frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'https://www.youtube-nocookie.com')}
     return
    }
