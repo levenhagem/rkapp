@@ -1,0 +1,123 @@
+const deck=new Audio()
+let activeTrack=null,localSource='',fadeTimer
+function audioKey(id){return 'audio:'+cacheKey()+':'+id}
+function trackEmbed(link){
+ if(!music(link))return ''
+ let u
+ try{u=new URL(link)}catch{return ''}
+ const host=u.hostname.replace(/^(www|m|music)\./,'')
+ if(host==='open.spotify.com'){
+  const m=u.pathname.match(/\/track\/([a-zA-Z0-9]{22})(?:\/|$)/)
+  if(m)return 'https://open.spotify.com/embed/track/'+m[1]+'?theme=0'
+ }
+ const id=host==='youtu.be'?u.pathname.slice(1):host==='youtube.com'?u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|embed)\/([^/]+)/)?.[1]:''
+ return /^[\w-]{11}$/.test(id||'')?'https://www.youtube-nocookie.com/embed/'+id:''
+}
+function soundIcon(action){
+ const paths={play:'M6 3L21 12 6 21Z',pause:'M5 4H10V20H5Z M14 4H19V20H14Z',prev:'M4 5H7V19H4Z M20 4L8 12 20 20Z',next:'M17 5H20V19H17Z M4 4L16 12 4 20Z'}
+ return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[action]}"/></svg>`
+}
+function playerCard(i,k,editBtn){
+ const cover=photos(i)[0],art=cover?`<img alt="Capa do disco" src="${esc(cover)}">`:'♫'
+ return `<div class="slide track" data-index="${k}"><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
+ <div class=record><div class=vinyl aria-hidden=true><div class=labelArt>${cover?art:'<span class=mark>RK</span>'}</div></div><div class=cover>${art}</div></div>
+ <div class=transport><button aria-label="Anterior" onclick="stepTrack(this,-1)">${soundIcon('prev')}</button>
+ <button class=listen aria-label="Reproduzir" onclick="playTrack(this)">${soundIcon('play')}</button>
+ <button aria-label="Próxima" onclick="stepTrack(this,1)">${soundIcon('next')}</button></div>
+ <div class=timeline><span>0:00</span><input type=range min=0 max=1 step=0.1 value=0 disabled aria-label="Posição da música"><span>–:––</span></div>
+ <div class=provider></div><small class=playStatus role=status></small>
+ <div class=trackLinks>${music(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noreferrer">Abrir link ↗</a>`:''} ${editBtn}</div><p>${esc(i.note)}</p></div>`
+}
+function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function paintDeck(){
+ if(!activeTrack)return
+ const bar=activeTrack.querySelector('input'),duration=deck.duration
+ bar.previousElementSibling.textContent=clockText(deck.currentTime)
+ if(Number.isFinite(duration)&&duration>0){
+  bar.disabled=false;bar.max=duration;bar.value=deck.currentTime
+  bar.nextElementSibling.textContent=clockText(duration)
+ }
+}
+function playIcon(card,playing){
+ const button=card.querySelector('.listen')
+ button.innerHTML=soundIcon(playing?'pause':'play')
+ button.setAttribute('aria-label',playing?'Pausar':'Reproduzir')
+ card.classList.toggle('spinning',playing)
+}
+function stopDeck(){
+ if(!activeTrack)return
+ clearInterval(fadeTimer)
+ const card=activeTrack
+ activeTrack=null
+ deck.pause();deck.removeAttribute('src');deck.load()
+ if(localSource)URL.revokeObjectURL(localSource)
+ localSource=''
+ card.classList.remove('out','embedded')
+ card.querySelector('.provider').replaceChildren()
+ card.querySelector('.playStatus').textContent=''
+ const bar=card.querySelector('input')
+ bar.disabled=true;bar.value=0;bar.previousElementSibling.textContent='0:00'
+ playIcon(card,false)
+}
+function stepTrack(button,step){
+ const card=button.closest('.track'),list=card.parentElement
+ const next=list.children[([...list.children].indexOf(card)+step+list.children.length)%list.children.length]
+ next.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})
+ playTrack(next.querySelector('.listen'))
+}
+function adjustVolume(){deck.volume=Math.min(1,deck.currentTime/3)}
+deck.onplaying=()=>{
+ if(!activeTrack||deck.paused)return
+ activeTrack.classList.add('out')
+ activeTrack.querySelector('.playStatus').textContent=''
+ playIcon(activeTrack,true)
+ clearInterval(fadeTimer);adjustVolume()
+ fadeTimer=setInterval(()=>{adjustVolume();if(deck.volume===1)clearInterval(fadeTimer)},40)
+}
+deck.onseeking=adjustVolume
+deck.onpause=()=>{
+ if(!activeTrack||!deck.paused)return
+ clearInterval(fadeTimer);playIcon(activeTrack,false)
+}
+deck.ontimeupdate=deck.ondurationchange=paintDeck
+deck.onended=()=>{
+ const next=activeTrack?.nextElementSibling
+ stopDeck()
+ if(next){next.scrollIntoView({block:'nearest',inline:'center'});playTrack(next.querySelector('.listen'))}
+}
+async function playTrack(button){
+ const card=button.closest('.track'),item=data.items[card.dataset.index]
+ if(card===activeTrack&&!deck.paused){deck.pause();return}
+ if(card===activeTrack&&card.classList.contains('embedded')){stopDeck();return}
+ const status=card.querySelector('.playStatus')
+ try{
+  if(activeTrack!==card||!deck.hasAttribute('src')){
+   stopDeck();activeTrack=card
+   status.textContent='Carregando…'
+   const file=item.audioId?await readCache(audioKey(item.audioId)):null
+   if(card!==activeTrack)return
+   const embed=trackEmbed(item.url)
+   if(!file&&embed){
+    const frame=document.createElement('iframe')
+    frame.title=item.title;frame.src=embed;frame.allow='autoplay; encrypted-media; fullscreen'
+    frame.height=embed.includes('spotify.com')?152:210
+    card.querySelector('.provider').append(frame)
+    card.classList.add('embedded')
+    button.textContent='×';button.setAttribute('aria-label','Fechar player')
+    status.textContent='Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
+    frame.scrollIntoView({block:'nearest'})
+    return
+   }
+   if(!file&&!music(item.url))throw Error()
+   if(file)localSource=URL.createObjectURL(file)
+   deck.src=localSource||item.url
+   card.querySelector('input').oninput=e=>{if(activeTrack===card)deck.currentTime=+e.target.value}
+   deck.volume=0
+  }
+  await deck.play()
+ }catch(err){
+  if(card!==activeTrack||err.name==='AbortError')return
+  stopDeck()
+  status.textContent='Não foi possível tocar. Use um link direto de áudio ou adicione um arquivo pelo lápis.'
+ }
+}

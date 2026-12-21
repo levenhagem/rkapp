@@ -67,3 +67,33 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
  .controls .albumArrow{display:grid;place-items:center;padding:0;border-radius:50%;background:#e1efff;color:#2346a1}
  .controls .albumArrow:disabled{visibility:hidden}
 }
+
+.track .record{margin:22px auto;width:92%;isolation:isolate}
+.track .record:before{display:none}
+.vinyl{position:absolute;inset:0 auto auto 0;width:80%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;transform:translateX(24%);background:repeating-radial-gradient(circle,#050b1b66 0 1px,transparent 1px 3px),conic-gradient(#070b17,#414e69 14%,#0d1221 24%,#060914 48%,#52617b 63%,#11182b 75%,#070b17);box-shadow:inset 0 0 0 3px #101625,0 7px 14px #132b5426;transition:transform .55s ease}
+.labelArt{display:grid;place-items:center;position:relative;width:34%;aspect-ratio:1;background:#4169e1;color:white;font-size:26px;border-radius:50%;overflow:hidden;animation:turnDisc 12s linear infinite paused}
+.labelArt img{width:100%;height:100%;object-fit:cover}
+.labelArt:after{content:'';position:absolute;width:11%;aspect-ratio:1;background:#f6faff;border-radius:50%;box-shadow:0 0 0 2px #162137}
+.vinyl:after{content:'';position:absolute;inset:4%;border-radius:50%;border:1px solid #abc3ff40;border-top:2px solid #cadcff88;animation:turnDisc 12s linear infinite paused}
+.track .cover{transition:transform .5s ease,opacity .4s}
+.track.out .cover{transform:translateX(-38%);opacity:0;pointer-events:none;transition:transform .85s ease,opacity .48s .35s}
+.out .vinyl{transform:translateX(12.5%);animation:extract .95s ease-in-out}
+.spinning .labelArt,.spinning .vinyl:after{animation-play-state:running}
+@keyframes extract{0%{transform:translateX(24%)}55%{transform:translateX(52%)}100%{transform:translateX(12.5%)}}
+@keyframes turnDisc{to{transform:rotate(360deg)}}
+.transport,.timeline,.trackLinks{display:flex;align-items:center;justify-content:center;gap:12px}
+.transport button{width:42px;height:42px;border-radius:50%;padding:0;color:#21488e;background:#e5efff}
+.transport .listen{width:56px;height:56px;background:#315ed7;color:white;font-size:21px;box-shadow:0 4px 12px #315ed738}
+.track:only-child .transport button:not(.listen),.embedded .timeline{display:none}
+.timeline{font-size:13px;font-variant-numeric:tabular-nums;margin:8px 0}
+.timeline input{min-width:0;padding:0;accent-color:#315ed7}
+.trackLinks{margin-top:10px}.trackLinks a{color:#2346a1;font-weight:700}
+.provider iframe{width:100%;border:0;border-radius:14px;margin:10px 0}
+@media(prefers-reduced-motion:reduce){.track .cover,.vinyl,.vinyl:after,.labelArt,.out .vinyl{transition:none!important;animation:none!important}}
+.timeline span{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.timeline input{flex:1;width:auto}
+.transport button{display:grid;place-items:center}
+.transport svg{display:block;width:21px;height:21px;fill:currentColor}
+.labelArt{box-shadow:0 0 0 3px #0a1327,0 0 0 4px #8199ba44}
+.labelArt img{position:absolute;inset:0}
+.labelArt .mark{position:absolute;top:7%;font:800 10px Urbanist;letter-spacing:1px}

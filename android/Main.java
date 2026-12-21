@@ -67,7 +67,7 @@ public class Main extends Activity {
             notifications.createNotificationChannel(new NotificationChannel("mural","Mural",NotificationManager.IMPORTANCE_DEFAULT));
             b.setChannelId("mural");
         }
-        notifications.notify(25,b.setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("RK • Mural")
+        notifications.notify(25,b.setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Mural")
             .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(tap)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());
     }
@@ -121,7 +121,7 @@ public class Main extends Activity {
                 chooser=cb;
                 Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
                 boolean multi=params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
-                pick.setType(multi?"image/*":"*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);
+                pick.setType(multi?"image/*":java.util.Arrays.asList(params.getAcceptTypes()).contains("audio/*")?"audio/*":"*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);
                 try{startActivityForResult(pick,1);}catch(Exception e){chooser=null;cb.onReceiveValue(null);}
                 return true;
             }

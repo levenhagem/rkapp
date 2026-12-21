@@ -127,13 +127,15 @@ async function unpack(doc,id){
 let toastTimer
 function alertNote(text){
  const toast=document.querySelector('#rkToast')
- toast.textContent=text
+ const heading=document.createElement('strong')
+ heading.textContent='Mural'
+ toast.replaceChildren(heading,document.createElement('br'),text)
  toast.hidden=false
  clearTimeout(toastTimer)
  toastTimer=setTimeout(()=>toast.hidden=true,8000)
  if(window.rkAndroidAlerts)prompt('rk-note',text)
  else if(document.hidden&&window.Notification?.permission==='granted'){
-  try{const n=new Notification('RK • Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
+  try{const n=new Notification('Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
  }
 }
 function enableAlerts(){
@@ -143,7 +145,11 @@ function enableAlerts(){
 function muralNotice(r,old,user){
  const doc=r.payload
  if(doc?.kind!==8)return
- if(!old&&r.author!==user)return person(r.author)+' escreveu um recadinho no mural! 💙'
+ if(!old&&r.author!==user){
+  const name=person(r.author)
+  const templates=[name+' escreveu um recadinho no mural! 💙','Chegou uma cartinha de '+name+' para você! 💌',name+' deixou um pouquinho de amor no mural. 💙','Tem uma surpresa de '+name+' esperando por você! 💙','Seu amor deixou uma mensagem especial! 💌']
+  return templates[Math.floor(Math.random()*templates.length)]
+ }
  if(doc.reply&&!old?.doc?.reply&&r.author===user&&doc.reply.by!==user)return person(doc.reply.by)+' respondeu ao seu recadinho! 💙'
 }
 async function sync(){

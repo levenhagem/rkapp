@@ -218,6 +218,36 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
  .controls .albumArrow:disabled{visibility:hidden}
 }
 
+.track .record{margin:22px auto;width:92%;isolation:isolate}
+.track .record:before{display:none}
+.vinyl{position:absolute;inset:0 auto auto 0;width:80%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;transform:translateX(24%);background:repeating-radial-gradient(circle,#050b1b66 0 1px,transparent 1px 3px),conic-gradient(#070b17,#414e69 14%,#0d1221 24%,#060914 48%,#52617b 63%,#11182b 75%,#070b17);box-shadow:inset 0 0 0 3px #101625,0 7px 14px #132b5426;transition:transform .55s ease}
+.labelArt{display:grid;place-items:center;position:relative;width:34%;aspect-ratio:1;background:#4169e1;color:white;font-size:26px;border-radius:50%;overflow:hidden;animation:turnDisc 12s linear infinite paused}
+.labelArt img{width:100%;height:100%;object-fit:cover}
+.labelArt:after{content:'';position:absolute;width:11%;aspect-ratio:1;background:#f6faff;border-radius:50%;box-shadow:0 0 0 2px #162137}
+.vinyl:after{content:'';position:absolute;inset:4%;border-radius:50%;border:1px solid #abc3ff40;border-top:2px solid #cadcff88;animation:turnDisc 12s linear infinite paused}
+.track .cover{transition:transform .5s ease,opacity .4s}
+.track.out .cover{transform:translateX(-38%);opacity:0;pointer-events:none;transition:transform .85s ease,opacity .48s .35s}
+.out .vinyl{transform:translateX(12.5%);animation:extract .95s ease-in-out}
+.spinning .labelArt,.spinning .vinyl:after{animation-play-state:running}
+@keyframes extract{0%{transform:translateX(24%)}55%{transform:translateX(52%)}100%{transform:translateX(12.5%)}}
+@keyframes turnDisc{to{transform:rotate(360deg)}}
+.transport,.timeline,.trackLinks{display:flex;align-items:center;justify-content:center;gap:12px}
+.transport button{width:42px;height:42px;border-radius:50%;padding:0;color:#21488e;background:#e5efff}
+.transport .listen{width:56px;height:56px;background:#315ed7;color:white;font-size:21px;box-shadow:0 4px 12px #315ed738}
+.track:only-child .transport button:not(.listen),.embedded .timeline{display:none}
+.timeline{font-size:13px;font-variant-numeric:tabular-nums;margin:8px 0}
+.timeline input{min-width:0;padding:0;accent-color:#315ed7}
+.trackLinks{margin-top:10px}.trackLinks a{color:#2346a1;font-weight:700}
+.provider iframe{width:100%;border:0;border-radius:14px;margin:10px 0}
+@media(prefers-reduced-motion:reduce){.track .cover,.vinyl,.vinyl:after,.labelArt,.out .vinyl{transition:none!important;animation:none!important}}
+.timeline span{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.timeline input{flex:1;width:auto}
+.transport button{display:grid;place-items:center}
+.transport svg{display:block;width:21px;height:21px;fill:currentColor}
+.labelArt{box-shadow:0 0 0 3px #0a1327,0 0 0 4px #8199ba44}
+.labelArt img{position:absolute;inset:0}
+.labelArt .mark{position:absolute;top:7%;font:800 10px Urbanist;letter-spacing:1px}
+
 </style>
 <header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast aria-live="polite" onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
 <main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
@@ -246,7 +276,7 @@ paths.push('M6 3v18M10 5h10M10 12h7M10 19h10M3 5h4M3 12h4M3 19h4','M3 6h18v14H3Z
 paths.push('M3 9h18v12H3ZM3 9 2 5l18-3 1 4ZM7 4l3 4m4-5 3 4M10 12l5 3-5 3Z')
 const icon=k=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 const tabs=['Início','Calendário','Álbum','Planos','Nós','História','Cápsula','Mapa','Playlist','Mural','Cinema'],types=['Momento','Evento','Plano','Gosto em comum','Boda','Cápsula','Música','Lugar','Recadinho','Filme']
-const names=['Beijinho','Sorvete','Algodão-doce','Pipoca','Chocolate','Pluminha','Purpurina','Pompom','Pirulito','Pintinho','Chiclete','Papel']
+const names=['Beijinho','Paçoquita','Trident','Chopp de vinho','Cosechas','Chocotrio','Pizza','Pipoca','Batata frita com costela','Frango do KFC','KitKat','Papel']
 function iso(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,0),String(d.getDate()).padStart(2,0)].join('-')}
 const date=s=>new Date(s+'T12:00:00'),fmt=s=>date(s).toLocaleDateString('pt-BR'),today=()=>iso(new Date())
 let page=0,day=today(),year=0,data={couple:'',start:'',items:[]},db
@@ -626,9 +656,7 @@ function carousel(list,tracks=false){
  if(cinema)return [`<div class="slide movie"><h3>${esc(i.title)}</h3><small>${fmt(i.day)}</small>
  <div class=poster>${photos(i)[0]?`<img alt="Pôster de ${esc(i.title)}" src="${esc(photos(i)[0])}">`:icon(10)}</div>
  <div class=row><div><small>Nossa avaliação</small>${ratings(i)}</div>${editBtn}</div><p>${esc(i.note)}</p></div>`]
- if(tracks)return [`<div class=slide><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
- <div class=record><div class=cover>${photos(i)[0]?`<img alt="Capa do disco" src="${esc(photos(i)[0])}">`:'♫'}</div></div>
- <a class=primary href="${esc(i.url)}" target="_blank" rel="noreferrer">▷ Ouvir</a> ${editBtn}<p>${esc(i.note)}</p></div>`]
+ if(tracks)return [playerCard(i,k,editBtn)]
  return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(photoTitle(i,j))}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(photoTitle(i,j))}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`).reverse()
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
@@ -734,6 +762,7 @@ function refreshShared(){
  scrollTo(0,top)
 }
 function render(){
+ stopDeck()
  albumObserver?.disconnect()
  albumObserver=null
 const active=couplePages.includes(page)?4:page
@@ -768,7 +797,7 @@ ${editingUs?'<button class=on onclick="profile()">Editar nomes e data do encontr
 <article><div class=row><h3>${loveMark}Nossas bodas</h3>${start?`<select class=year aria-label="Ano das bodas" onchange="year=+this.value;render()">${Array.from({length:Math.max(100,year+2,Math.ceil(next/12))},(_,a)=>`<option value="${a}" ${a===year?'selected':''}>Ano ${a+1}</option>`).join('')}</select>`:''}</div>${year===0?'<p class=period>12/06/2026 a 12/06/2027</p>':''}${start?Array.from({length:year===0?13:1},(_,j)=>{let n=year===0?j+1:(year+1)*12,v=boda(n);return `<div class=milestone><details ${next===n?'open':''}><summary>${loveMark}${n===13?"1º ano":year===0?n+"º mês":(year+1)+"º ano"}<br><strong>${esc(title(n))}</strong><br><small>${fmt(v)}</small></summary><button class=on onclick="edit(-1,4,'${v}')">＋ Comemoração</button>${cards(items.filter(i=>i.kind===4&&i.day===v),'Como vamos celebrar?')}</details><button ${editingUs?'':'hidden'} class=pencil aria-label="Editar boda de ${fmt(v)}" onclick="renameBoda(${n})">${pencil}</button></div>`}).join(''):'Configure a data de início para ver as bodas.'}</article>`
 if(page>=5){
  const n=page-5
- const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&music(i.url)&&!locked(i)),items.filter(i=>i.kind===8)]
+ const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&(music(i.url)||i.kind===6&&i.audioId)&&!locked(i)),items.filter(i=>i.kind===8)]
  const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
  if(page===10)main.innerHTML='<div class=row><h2>Nosso cinema</h2><button class=primary onclick="edit()">＋ Filme</button></div>'+carousel(items.filter(i=>i.kind===9))
  else if(page===8)main.innerHTML='<div class=row><h2>Nossa playlist</h2><button class=primary onclick="edit()">＋ Música</button></div>'+carousel(lists[n],true)
@@ -787,6 +816,7 @@ show(`<h2>Nosso casal</h2><label>Nomes<input required name=c maxlength=60 value=
 function removeItem(k){message('Excluir este registro?',()=>save({...data,items:data.items.filter((_,j)=>j!==k)}),'Excluir')}
 function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  const i=data.items[k]||{day:v,kind}
+ let audioId=i.audioId
  const entries=photos(i).map((src,j)=>({src,crop:i.crops?.[j],caption:i.captions?.[j]||''}))
  if(locked(i))return
  if(uid&&i.kind===8&&i.by&&uid!==i.by)return openLetter(k)
@@ -798,23 +828,41 @@ function edit(k=-1,kind=[0,1,0,2,3,0,5,7,6,8,9][page],v=page===1?day:today()){
  <label><span id=description>Descrição</span><textarea rows=3 name=n>${esc(i.note)}</textarea></label>
  <label id=locationField>Local ou endereço<input name=place placeholder="Lugar, cidade" value="${esc(i.place)}"></label>
  <label>Artista<input name=artist maxlength=100 value="${esc(i.artist)}"></label>
- <label id=song>Link da música<input name=url type=url pattern="https://.+" placeholder="https://…" value="${esc(i.url)}"></label>
+ <div id=audioBox hidden><label class=upload>♫ <span id=audioTitle>${i.audioId?'Escolher outro áudio':'Escolher áudio'}</span><input type=file name=trackFile accept="audio/*"></label><small>O arquivo fica só neste aparelho e não entra na cópia. Para ouvir nos dois aparelhos, use um link direto de áudio.</small>
+ ${i.audioId?'<button type=button id=detach>Desvincular arquivo</button>':''}</div>
+ <label id=song>Link da música ou áudio direto<input name=url type=url pattern="https://.+" placeholder="https://…" value="${esc(i.url)}"></label>
  <div ${i.kind===8?'hidden':''}><label class=upload><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5"/></svg><span id=uploadText></span><input type=file multiple name=p accept="image/*"></label>
  <div id=thumbnails></div>
  </div><small id=warning>A mensagem e as fotos ficam ocultas até a data escolhida. A cópia de segurança contém o conteúdo sem criptografia.</small>
  ${k>=0?`<button type=button onclick="removeItem(${k})">Excluir</button>`:''}`,async f=>{
  const t=k>=0?i.kind:+f.get('t')
  if(page===2&&k<0&&!entries.length)return message('Escolha uma foto para o álbum.')
+ if(t===6){
+  const file=fields.trackFile.files[0]
+  if(file){
+   if(!file.type.startsWith('audio/'))return message('Escolha um arquivo de áudio.')
+   const key=audioId||uuid(),picker=fields.trackFile
+   try{await persist(audioKey(key),file)}catch{return message('Não foi possível guardar o áudio neste aparelho.')}
+   if(!picker.isConnected||!modal.open)return
+   audioId=key
+  }
+  if(!audioId&&!f.get('url'))return message('Escolha um áudio ou informe o link da música.')
+ }
  const items=data.items.slice()
- items[k<0?items.length:k]={id:i.id,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,attachments:i.attachments,reply:i.reply,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
+ items[k<0?items.length:k]={id:i.id,audioId:t===6?audioId:undefined,createdAt:i.createdAt||(k<0?Date.now():0),letter:i.letter,attachments:i.attachments,reply:i.reply,captions:entries.map(entry=>(entry.caption||'').trim()),crops:entries.map(entry=>entry.crop),photos:entries.map(entry=>entry.src),score:t===9?Number(f.get("score")):undefined,kind:t,day:f.get('d'),title:f.get('a'),note:f.get('n'),time:f.get('time'),place:f.get('place')?.trim(),artist:f.get('artist'),url:f.get('url'),done:i.done}
  if(page===1)day=f.get('d')
  save({...data,items})
  })
  const fields=form.elements
+ const audioTitle=form.querySelector('#audioTitle')
+ fields.trackFile.onchange=()=>audioTitle.textContent=fields.trackFile.files[0]?.name||'Escolher áudio'
+ const detach=form.querySelector('#detach')
+ if(detach)detach.onclick=()=>{audioId=null;fields.trackFile.value='';audioTitle.textContent='Escolher áudio';detach.hidden=true}
  function sync(){
+ form.querySelector('#audioBox').hidden=+fields.t.value!==6
  const t=+fields.t.value
  form.querySelector('#editHeading').textContent=(k>=0?'Editar ':'Adicionar ')+types[t].toLowerCase()
- for(const [name,visible,required] of [['artist',[0,1,4,6].includes(t),t===6],['place',[0,1,2,4,7].includes(t),t===7],['url',[0,1,4,6].includes(t),t===6],['time',t===1,false]]){
+ for(const [name,visible,required] of [['artist',[0,1,4,6].includes(t),t===6],['place',[0,1,2,4,7].includes(t),t===7],['url',[0,1,4,6].includes(t),false],['time',t===1,false]]){
  const el=fields[name];el.disabled=!visible;el.required=required;el.parentElement.hidden=!visible
  }
  form.querySelector('#warning').hidden=t!==5
@@ -843,6 +891,130 @@ try{let b=JSON.parse(await e.target.files[0].text()),valid=s=>typeof s==='string
 if(typeof b.couple!=='string'||(b.start!==''&&(!valid(b.start)||b.start<'1900-01-01'||b.start>today()))||!b.items.every(i=>(!i.attachments||(Array.isArray(i.attachments)&&i.attachments.every(src=>typeof src==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&(!i.letter||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.letter))&&(!i.photos||(Array.isArray(i.photos)&&i.photos.every(src=>typeof src==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src))))&&valid(i.day)&&Number.isInteger(i.kind)&&types[i.kind]&&typeof i.title==='string'&&typeof i.note==='string'&&(!i.photo||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i.photo))))throw Error()
 if(uid)importLocal(b);else message('Substituir todos os registros locais pelos desta cópia?',()=>save(b),'Substituir')
 }catch{message('Cópia inválida.')}e.target.value=''}
+const deck=new Audio()
+let activeTrack=null,localSource='',fadeTimer
+function audioKey(id){return 'audio:'+cacheKey()+':'+id}
+function trackEmbed(link){
+ if(!music(link))return ''
+ let u
+ try{u=new URL(link)}catch{return ''}
+ const host=u.hostname.replace(/^(www|m|music)\./,'')
+ if(host==='open.spotify.com'){
+  const m=u.pathname.match(/\/track\/([a-zA-Z0-9]{22})(?:\/|$)/)
+  if(m)return 'https://open.spotify.com/embed/track/'+m[1]+'?theme=0'
+ }
+ const id=host==='youtu.be'?u.pathname.slice(1):host==='youtube.com'?u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|embed)\/([^/]+)/)?.[1]:''
+ return /^[\w-]{11}$/.test(id||'')?'https://www.youtube-nocookie.com/embed/'+id:''
+}
+function soundIcon(action){
+ const paths={play:'M6 3L21 12 6 21Z',pause:'M5 4H10V20H5Z M14 4H19V20H14Z',prev:'M4 5H7V19H4Z M20 4L8 12 20 20Z',next:'M17 5H20V19H17Z M4 4L16 12 4 20Z'}
+ return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[action]}"/></svg>`
+}
+function playerCard(i,k,editBtn){
+ const cover=photos(i)[0],art=cover?`<img alt="Capa do disco" src="${esc(cover)}">`:'♫'
+ return `<div class="slide track" data-index="${k}"><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
+ <div class=record><div class=vinyl aria-hidden=true><div class=labelArt>${cover?art:'<span class=mark>RK</span>'}</div></div><div class=cover>${art}</div></div>
+ <div class=transport><button aria-label="Anterior" onclick="stepTrack(this,-1)">${soundIcon('prev')}</button>
+ <button class=listen aria-label="Reproduzir" onclick="playTrack(this)">${soundIcon('play')}</button>
+ <button aria-label="Próxima" onclick="stepTrack(this,1)">${soundIcon('next')}</button></div>
+ <div class=timeline><span>0:00</span><input type=range min=0 max=1 step=0.1 value=0 disabled aria-label="Posição da música"><span>–:––</span></div>
+ <div class=provider></div><small class=playStatus role=status></small>
+ <div class=trackLinks>${music(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noreferrer">Abrir link ↗</a>`:''} ${editBtn}</div><p>${esc(i.note)}</p></div>`
+}
+function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function paintDeck(){
+ if(!activeTrack)return
+ const bar=activeTrack.querySelector('input'),duration=deck.duration
+ bar.previousElementSibling.textContent=clockText(deck.currentTime)
+ if(Number.isFinite(duration)&&duration>0){
+  bar.disabled=false;bar.max=duration;bar.value=deck.currentTime
+  bar.nextElementSibling.textContent=clockText(duration)
+ }
+}
+function playIcon(card,playing){
+ const button=card.querySelector('.listen')
+ button.innerHTML=soundIcon(playing?'pause':'play')
+ button.setAttribute('aria-label',playing?'Pausar':'Reproduzir')
+ card.classList.toggle('spinning',playing)
+}
+function stopDeck(){
+ if(!activeTrack)return
+ clearInterval(fadeTimer)
+ const card=activeTrack
+ activeTrack=null
+ deck.pause();deck.removeAttribute('src');deck.load()
+ if(localSource)URL.revokeObjectURL(localSource)
+ localSource=''
+ card.classList.remove('out','embedded')
+ card.querySelector('.provider').replaceChildren()
+ card.querySelector('.playStatus').textContent=''
+ const bar=card.querySelector('input')
+ bar.disabled=true;bar.value=0;bar.previousElementSibling.textContent='0:00'
+ playIcon(card,false)
+}
+function stepTrack(button,step){
+ const card=button.closest('.track'),list=card.parentElement
+ const next=list.children[([...list.children].indexOf(card)+step+list.children.length)%list.children.length]
+ next.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})
+ playTrack(next.querySelector('.listen'))
+}
+function adjustVolume(){deck.volume=Math.min(1,deck.currentTime/3)}
+deck.onplaying=()=>{
+ if(!activeTrack||deck.paused)return
+ activeTrack.classList.add('out')
+ activeTrack.querySelector('.playStatus').textContent=''
+ playIcon(activeTrack,true)
+ clearInterval(fadeTimer);adjustVolume()
+ fadeTimer=setInterval(()=>{adjustVolume();if(deck.volume===1)clearInterval(fadeTimer)},40)
+}
+deck.onseeking=adjustVolume
+deck.onpause=()=>{
+ if(!activeTrack||!deck.paused)return
+ clearInterval(fadeTimer);playIcon(activeTrack,false)
+}
+deck.ontimeupdate=deck.ondurationchange=paintDeck
+deck.onended=()=>{
+ const next=activeTrack?.nextElementSibling
+ stopDeck()
+ if(next){next.scrollIntoView({block:'nearest',inline:'center'});playTrack(next.querySelector('.listen'))}
+}
+async function playTrack(button){
+ const card=button.closest('.track'),item=data.items[card.dataset.index]
+ if(card===activeTrack&&!deck.paused){deck.pause();return}
+ if(card===activeTrack&&card.classList.contains('embedded')){stopDeck();return}
+ const status=card.querySelector('.playStatus')
+ try{
+  if(activeTrack!==card||!deck.hasAttribute('src')){
+   stopDeck();activeTrack=card
+   status.textContent='Carregando…'
+   const file=item.audioId?await readCache(audioKey(item.audioId)):null
+   if(card!==activeTrack)return
+   const embed=trackEmbed(item.url)
+   if(!file&&embed){
+    const frame=document.createElement('iframe')
+    frame.title=item.title;frame.src=embed;frame.allow='autoplay; encrypted-media; fullscreen'
+    frame.height=embed.includes('spotify.com')?152:210
+    card.querySelector('.provider').append(frame)
+    card.classList.add('embedded')
+    button.textContent='×';button.setAttribute('aria-label','Fechar player')
+    status.textContent='Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
+    frame.scrollIntoView({block:'nearest'})
+    return
+   }
+   if(!file&&!music(item.url))throw Error()
+   if(file)localSource=URL.createObjectURL(file)
+   deck.src=localSource||item.url
+   card.querySelector('input').oninput=e=>{if(activeTrack===card)deck.currentTime=+e.target.value}
+   deck.volume=0
+  }
+  await deck.play()
+ }catch(err){
+  if(card!==activeTrack||err.name==='AbortError')return
+  stopDeck()
+  status.textContent='Não foi possível tocar. Use um link direto de áudio ou adicione um arquivo pelo lápis.'
+ }
+}
+
 window.rkAndroidAlerts=location.hostname==="rk.invalid"&&navigator.userAgent.includes("RKAlerts/1")
 const sb=window.supabase?.createClient('https://rmwbyxyydrdnclwtxupw.supabase.co','sb_publishable_XdISawIPy0Ur1tJdhHLVQg_Xyv_D4oH',{auth:{detectSessionInUrl:false,storageKey:'rk-couple-v1'}})
 const empty=()=>({couple:'',start:'',items:[]})
@@ -972,13 +1144,15 @@ async function unpack(doc,id){
 let toastTimer
 function alertNote(text){
  const toast=document.querySelector('#rkToast')
- toast.textContent=text
+ const heading=document.createElement('strong')
+ heading.textContent='Mural'
+ toast.replaceChildren(heading,document.createElement('br'),text)
  toast.hidden=false
  clearTimeout(toastTimer)
  toastTimer=setTimeout(()=>toast.hidden=true,8000)
  if(window.rkAndroidAlerts)prompt('rk-note',text)
  else if(document.hidden&&window.Notification?.permission==='granted'){
-  try{const n=new Notification('RK • Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
+  try{const n=new Notification('Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
  }
 }
 function enableAlerts(){
@@ -988,7 +1162,11 @@ function enableAlerts(){
 function muralNotice(r,old,user){
  const doc=r.payload
  if(doc?.kind!==8)return
- if(!old&&r.author!==user)return person(r.author)+' escreveu um recadinho no mural! 💙'
+ if(!old&&r.author!==user){
+  const name=person(r.author)
+  const templates=[name+' escreveu um recadinho no mural! 💙','Chegou uma cartinha de '+name+' para você! 💌',name+' deixou um pouquinho de amor no mural. 💙','Tem uma surpresa de '+name+' esperando por você! 💙','Seu amor deixou uma mensagem especial! 💌']
+  return templates[Math.floor(Math.random()*templates.length)]
+ }
  if(doc.reply&&!old?.doc?.reply&&r.author===user&&doc.reply.by!==user)return person(doc.reply.by)+' respondeu ao seu recadinho! 💙'
 }
 async function sync(){
