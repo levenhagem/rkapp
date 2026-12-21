@@ -97,3 +97,29 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .labelArt{box-shadow:0 0 0 3px #0a1327,0 0 0 4px #8199ba44}
 .labelArt img{position:absolute;inset:0}
 .labelArt .mark{position:absolute;top:7%;font:800 10px Urbanist;letter-spacing:1px}
+
+.musicHead h2{font-size:clamp(18px,5.7vw,28px)}
+.musicHead .row{flex:none;gap:6px}
+main .musicHead button.primary{padding-inline:12px}
+.musicHead+.reel{--w:min(81vw,390px);padding-block:8px}
+.track .vinyl{background:none;box-shadow:none}
+.track .vinyl:after{content:none}
+.platter{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;
+ background:repeating-radial-gradient(circle,#01051477 0 1px,transparent 1px 3px),conic-gradient(#080c19,#455370 12%,#131931 21%,#070912 36%,#262d44 44%,#090d19 54%,#475575 66%,#11172c 75%,#080c19);
+ box-shadow:inset 0 0 0 3px #101625,0 0 14px #132b5426;animation:turnDisc 13s linear infinite paused}
+.platter:before{content:'';position:absolute;inset:5%;border:1px solid #abc3ff40;border-top-color:#cadcff88;border-radius:50%}
+.track .labelArt{animation:none}
+.spinning .platter{animation-play-state:running}
+.track .record{transition:scale .6s ease;cursor:default}
+.track.out .record{scale:1.12}
+.track.out .vinyl{filter:drop-shadow(0 10px 14px #16336335)}
+.musicHead+.reel:has(.out) .track:not(.out){opacity:.5}
+.track{transition:opacity .35s}
+.track .timeline{color:#35528e;font-weight:700;gap:10px;margin:12px auto 6px}
+.track .timeline input{appearance:none;-webkit-appearance:none;height:32px;background:transparent;border:0;cursor:pointer;margin:0}
+.track .timeline input::-webkit-slider-runnable-track{height:7px;border-radius:20px;background:linear-gradient(90deg,#305de8,#6ac0fa var(--played,0%),#dbe7fb var(--played,0%))}
+.track .timeline input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin-top:-4.5px;border:3px solid white;box-shadow:0 1px 6px #163f9e55,0 0 0 4px #4169e11a;border-radius:50%;background:#315ed7}
+.track .timeline input::-moz-range-track{height:7px;border-radius:20px;background:#dbe7fb}
+.track .timeline input::-moz-range-progress{height:7px;background:#315ed7;border-radius:20px}
+.track .timeline input::-moz-range-thumb{border:3px solid white;background:#315ed7;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.platter{animation:none}.track .record{transition:none}}

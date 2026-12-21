@@ -549,7 +549,7 @@ function carousel(list,tracks=false){
  if(cinema)return [`<div class="slide movie"><h3>${esc(i.title)}</h3><small>${fmt(i.day)}</small>
  <div class=poster>${photos(i)[0]?`<img alt="Pôster de ${esc(i.title)}" src="${esc(photos(i)[0])}">`:icon(10)}</div>
  <div class=row><div><small>Nossa avaliação</small>${ratings(i)}</div>${editBtn}</div><p>${esc(i.note)}</p></div>`]
- if(tracks)return [playerCard(i,k,editBtn)]
+ if(tracks)return [playerCard(i,k)]
  return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(photoTitle(i,j))}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(photoTitle(i,j))}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`).reverse()
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
@@ -693,7 +693,7 @@ if(page>=5){
  const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&(music(i.url)||i.kind===6&&i.audioId)&&!locked(i)),items.filter(i=>i.kind===8)]
  const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
  if(page===10)main.innerHTML='<div class=row><h2>Nosso cinema</h2><button class=primary onclick="edit()">＋ Filme</button></div>'+carousel(items.filter(i=>i.kind===9))
- else if(page===8)main.innerHTML='<div class=row><h2>Nossa playlist</h2><button class=primary onclick="edit()">＋ Música</button></div>'+carousel(lists[n],true)
+ else if(page===8)main.innerHTML=`<div class="row musicHead"><h2>Nossa playlist</h2><div class=row>${lists[n].length?'<button class=pencil aria-label="Editar música atual" onclick="editCurrentTrack()">'+pencil+'</button>':''}<button class=primary onclick="edit()">＋ Música</button></div></div>`+carousel(lists[n],true)
  else main.innerHTML=`<h2>${['Linha do tempo','Cápsula do tempo','Mapa dos nossos lugares','Nossa playlist','Mural de recadinhos'][n]}</h2><p>${hints[n]}</p><button class=primary onclick="edit()">＋ ${['Momento','Cápsula','Lugar','Música','Recadinho'][n]}</button><div class="${n===0?'history':''}">${cards(lists[n],'Nenhum registro por aqui ainda.')}</div>`
 }
 if(couplePages.includes(page))main.insertAdjacentHTML('afterbegin','<button class="back" aria-label="Voltar para Nós" onclick="go(4)"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>')

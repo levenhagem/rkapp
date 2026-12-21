@@ -58,18 +58,79 @@ public class Main extends Activity {
         }
         notice(notifications.areNotificationsEnabled()?"Avisos do mural ativados":"Permita notificações nas configurações do RK");
     }
-    void mural(String text){
-        if(!getSharedPreferences("rk",0).getBoolean("alerts",false)||!notifications.areNotificationsEnabled())return;
-        Intent intent=new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent tap=PendingIntent.getActivity(this,25,intent,PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b=new Notification.Builder(this);
+    static synchronized void notifyNote(android.content.Context c,String id,boolean reply,String text){
+        if(!id.matches("[a-f0-9-]{36}"))return;
+        String key="note:"+id+":"+reply;
+        android.content.SharedPreferences prefs=c.getSharedPreferences("rk",0);
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        if(prefs.getBoolean(key,false)||!nm.areNotificationsEnabled())return;
+        Intent intent=new Intent(c,Main.class).setAction(key).putExtra("note",id).putExtra("reply",reply)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap=PendingIntent.getActivity(c,29,intent,PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b=new Notification.Builder(c);
         if(android.os.Build.VERSION.SDK_INT>=26){
-            notifications.createNotificationChannel(new NotificationChannel("mural","Mural",NotificationManager.IMPORTANCE_DEFAULT));
+            nm.createNotificationChannel(new NotificationChannel("mural","Mural",NotificationManager.IMPORTANCE_DEFAULT));
             b.setChannelId("mural");
         }
-        notifications.notify(25,b.setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Mural")
+        nm.notify(key,29,b.setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Mural")
             .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(tap)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());
+        prefs.edit().putBoolean(key,true).apply();
+    }
+    String consumeNote(){
+        Intent i=getIntent();
+        String id=i.getStringExtra("note");
+        if(id==null||!id.matches("[a-f0-9-]{36}"))return "";
+        i.removeExtra("note");
+        return id+(i.getBooleanExtra("reply",false)?":reply":"");
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);
+        if(HOME.equals(web.getUrl()))web.evaluateJavascript("window.checkLetterTap?.()",null);
+    }
+    void registerInbox(String secret){
+        android.app.job.JobScheduler scheduler=getSystemService(android.app.job.JobScheduler.class);
+        android.content.SharedPreferences prefs=getSharedPreferences("rk",0);
+        if(!secret.matches("[a-f0-9]{64}")){
+            scheduler.cancel(29);prefs.edit().remove("inbox").remove("cursor").apply();notifications.cancelAll();return;
+        }
+        if(secret.equals(prefs.getString("inbox",""))&&scheduler.getPendingJob(29)!=null)return;
+        prefs.edit().putString("inbox",secret).putLong("cursor",0).apply();
+        scheduler.schedule(new android.app.job.JobInfo.Builder(29,new android.content.ComponentName(this,Inbox.class))
+            .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY).setPeriodic(900000L).setPersisted(true).build());
+    }
+    public static class Inbox extends android.app.job.JobService {
+        volatile Thread running;
+        public boolean onStartJob(android.app.job.JobParameters params){
+            running=new Thread(()->{
+                android.content.SharedPreferences prefs=getSharedPreferences("rk",0);
+                String secret=prefs.getString("inbox","");
+                try{
+                    if(secret.isEmpty()||!getSystemService(NotificationManager.class).areNotificationsEnabled())return;
+                    HttpURLConnection conn=(HttpURLConnection)new URL("https://rmwbyxyydrdnclwtxupw.supabase.co/rest/v1/rpc/rk_mural_pending").openConnection();
+                    conn.setInstanceFollowRedirects(false);conn.setDoOutput(true);conn.setConnectTimeout(10000);conn.setReadTimeout(10000);
+                    conn.setRequestProperty("apikey","sb_publishable_XdISawIPy0Ur1tJdhHLVQg_Xyv_D4oH");
+                    conn.setRequestProperty("Content-Type","application/json");
+                    try(OutputStream out=conn.getOutputStream()){
+                        out.write(new JSONObject().put("secret",secret).put("cursor_id",prefs.getLong("cursor",0)).toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                    JSONArray result;
+                    try{result=new JSONArray(new String(read(conn.getInputStream()),StandardCharsets.UTF_8));}
+                    finally{conn.disconnect();}
+                    for(int k=0;k<result.length();k++){
+                        if(running!=Thread.currentThread()||!secret.equals(prefs.getString("inbox","")))return;
+                        JSONObject item=result.getJSONObject(k);
+                        boolean reply=item.getBoolean("reply");
+                        String name=item.getString("name");
+                        String[] templates={name+" escreveu um recadinho no mural! 💙","Chegou uma cartinha de "+name+" para você! 💌",name+" deixou um pouquinho de amor no mural. 💙","Tem uma surpresa de "+name+" esperando por você! 💙","Seu amor deixou uma mensagem especial! 💌"};
+                        notifyNote(this,item.getString("note"),reply,reply?name+" respondeu ao seu recadinho! 💙":templates[(int)(Math.random()*templates.length)]);
+                        prefs.edit().putLong("cursor",item.getLong("seq")).apply();
+                    }
+                }catch(Exception ignored){}finally{if(running==Thread.currentThread())jobFinished(params,false);}
+            });
+            running.start();return true;
+        }
+        public boolean onStopJob(android.app.job.JobParameters params){running=null;return true;}
     }
     static class Mondays {
         static final java.util.TimeZone ZONE=java.util.TimeZone.getTimeZone("America/Sao_Paulo");
@@ -120,7 +181,7 @@ public class Main extends Activity {
                 manager.createNotificationChannel(new NotificationChannel("mondays","Nossas segundas",NotificationManager.IMPORTANCE_DEFAULT));
                 if(manager.getNotificationChannel("mondays").getImportance()==NotificationManager.IMPORTANCE_NONE)return;
             }
-            String text="Hoje é a "+n+"ª segunda-feira de vocês desde que se conheceram! 💙";
+            String text="Hoje é a nossa "+n+"ª segunda-feira juntinhos!";
             Notification.Builder b=new Notification.Builder(c);
             if(android.os.Build.VERSION.SDK_INT>=26)b.setChannelId("mondays");
             PendingIntent tap=PendingIntent.getActivity(c,28,new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
@@ -160,7 +221,7 @@ public class Main extends Activity {
         setContentView(web);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString()+" RKAlerts/1 RKWeekly/1");
+        settings.setUserAgentString(settings.getUserAgentString()+" RKAlerts/1 RKWeekly/1 RKInbox/1");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -188,7 +249,14 @@ public class Main extends Activity {
                 if(!HOME.equals(url)||!HOME.equals(view.getUrl()))return false;
                 if("rk-weekly".equals(msg)){result.confirm(weekly(value));return true;}
                 if("rk-enable".equals(msg))enableAlerts();
-                else if("rk-note".equals(msg))mural(value);
+                else if("rk-inbox".equals(msg))registerInbox(value);
+                else if("rk-tap".equals(msg)){result.confirm(consumeNote());return true;}
+                else if("rk-note".equals(msg)){
+                    try{
+                        JSONObject n=new JSONObject(value);
+                        notifyNote(Main.this,n.getString("id"),n.getBoolean("reply"),n.getString("text"));
+                    }catch(JSONException ignored){}
+                }
                 else return false;
                 result.confirm("");
                 return true;

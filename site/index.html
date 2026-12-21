@@ -248,6 +248,32 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .labelArt img{position:absolute;inset:0}
 .labelArt .mark{position:absolute;top:7%;font:800 10px Urbanist;letter-spacing:1px}
 
+.musicHead h2{font-size:clamp(18px,5.7vw,28px)}
+.musicHead .row{flex:none;gap:6px}
+main .musicHead button.primary{padding-inline:12px}
+.musicHead+.reel{--w:min(81vw,390px);padding-block:8px}
+.track .vinyl{background:none;box-shadow:none}
+.track .vinyl:after{content:none}
+.platter{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;
+ background:repeating-radial-gradient(circle,#01051477 0 1px,transparent 1px 3px),conic-gradient(#080c19,#455370 12%,#131931 21%,#070912 36%,#262d44 44%,#090d19 54%,#475575 66%,#11172c 75%,#080c19);
+ box-shadow:inset 0 0 0 3px #101625,0 0 14px #132b5426;animation:turnDisc 13s linear infinite paused}
+.platter:before{content:'';position:absolute;inset:5%;border:1px solid #abc3ff40;border-top-color:#cadcff88;border-radius:50%}
+.track .labelArt{animation:none}
+.spinning .platter{animation-play-state:running}
+.track .record{transition:scale .6s ease;cursor:default}
+.track.out .record{scale:1.12}
+.track.out .vinyl{filter:drop-shadow(0 10px 14px #16336335)}
+.musicHead+.reel:has(.out) .track:not(.out){opacity:.5}
+.track{transition:opacity .35s}
+.track .timeline{color:#35528e;font-weight:700;gap:10px;margin:12px auto 6px}
+.track .timeline input{appearance:none;-webkit-appearance:none;height:32px;background:transparent;border:0;cursor:pointer;margin:0}
+.track .timeline input::-webkit-slider-runnable-track{height:7px;border-radius:20px;background:linear-gradient(90deg,#305de8,#6ac0fa var(--played,0%),#dbe7fb var(--played,0%))}
+.track .timeline input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin-top:-4.5px;border:3px solid white;box-shadow:0 1px 6px #163f9e55,0 0 0 4px #4169e11a;border-radius:50%;background:#315ed7}
+.track .timeline input::-moz-range-track{height:7px;border-radius:20px;background:#dbe7fb}
+.track .timeline input::-moz-range-progress{height:7px;background:#315ed7;border-radius:20px}
+.track .timeline input::-moz-range-thumb{border:3px solid white;background:#315ed7;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.platter{animation:none}.track .record{transition:none}}
+
 </style>
 <header><strong>RK ♡</strong><button disabled aria-label="Meu perfil" id=cloudBtn onclick="account()"></button></header><button hidden id=rkToast aria-live="polite" onclick="this.hidden=true;go(9)">♡ Novo recadinho</button>
 <main></main><dialog><form></form></dialog><dialog id=panel></dialog><dialog id=viewer></dialog>
@@ -656,7 +682,7 @@ function carousel(list,tracks=false){
  if(cinema)return [`<div class="slide movie"><h3>${esc(i.title)}</h3><small>${fmt(i.day)}</small>
  <div class=poster>${photos(i)[0]?`<img alt="Pôster de ${esc(i.title)}" src="${esc(photos(i)[0])}">`:icon(10)}</div>
  <div class=row><div><small>Nossa avaliação</small>${ratings(i)}</div>${editBtn}</div><p>${esc(i.note)}</p></div>`]
- if(tracks)return [playerCard(i,k,editBtn)]
+ if(tracks)return [playerCard(i,k)]
  return photos(i).map((src,j)=>`<div class=slide data-record="${k}" data-photo="${j}"><figure class=print><figcaption>${esc(photoTitle(i,j))}</figcaption><div class=frame><img style="${layout(i.crops?.[j])}" tabindex=0 role=button onkeydown="if(event.key==='Enter')viewPhoto(this)" data-album decoding=async alt="${esc(photoTitle(i,j))}"></div><time datetime="${i.day}">${i.day.slice(2).split('-').reverse().join('.')}</time></figure></div>`).reverse()
  })
  if(!slides.length)return '<article style="margin-top:20px">'+(cinema?'Adicionem o primeiro filme, escolham um pôster e deem uma nota de 1 a 5 estrelas.':tracks?'Adicione uma música com o link, o artista e uma foto de capa.':'Adicione uma foto ou escolha imagens ao criar um evento.')+'</article>'
@@ -800,7 +826,7 @@ if(page>=5){
  const lists=[items.filter(i=>!locked(i)&&i.day<=today()&&(i.kind!==2||i.done)),items.filter(i=>i.kind===5),items.filter(i=>i.place&&!locked(i)),items.filter(i=>i.kind!==9&&(music(i.url)||i.kind===6&&i.audioId)&&!locked(i)),items.filter(i=>i.kind===8)]
  const hints=['Os registros de hoje e dos dias anteriores aparecem aqui, do mais recente ao mais antigo.','Escreva uma carta e escolha o dia de abrir.','Toque em um endereço para carregar o mapa pelo Google Maps.','Guarde links do Spotify, YouTube ou outro serviço de música.','Deixe um bilhete para quem você ama.']
  if(page===10)main.innerHTML='<div class=row><h2>Nosso cinema</h2><button class=primary onclick="edit()">＋ Filme</button></div>'+carousel(items.filter(i=>i.kind===9))
- else if(page===8)main.innerHTML='<div class=row><h2>Nossa playlist</h2><button class=primary onclick="edit()">＋ Música</button></div>'+carousel(lists[n],true)
+ else if(page===8)main.innerHTML=`<div class="row musicHead"><h2>Nossa playlist</h2><div class=row>${lists[n].length?'<button class=pencil aria-label="Editar música atual" onclick="editCurrentTrack()">'+pencil+'</button>':''}<button class=primary onclick="edit()">＋ Música</button></div></div>`+carousel(lists[n],true)
  else main.innerHTML=`<h2>${['Linha do tempo','Cápsula do tempo','Mapa dos nossos lugares','Nossa playlist','Mural de recadinhos'][n]}</h2><p>${hints[n]}</p><button class=primary onclick="edit()">＋ ${['Momento','Cápsula','Lugar','Música','Recadinho'][n]}</button><div class="${n===0?'history':''}">${cards(lists[n],'Nenhum registro por aqui ainda.')}</div>`
 }
 if(couplePages.includes(page))main.insertAdjacentHTML('afterbegin','<button class="back" aria-label="Voltar para Nós" onclick="go(4)"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>')
@@ -910,16 +936,26 @@ function soundIcon(action){
  const paths={play:'M6 3L21 12 6 21Z',pause:'M5 4H10V20H5Z M14 4H19V20H14Z',prev:'M4 5H7V19H4Z M20 4L8 12 20 20Z',next:'M17 5H20V19H17Z M4 4L16 12 4 20Z'}
  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[action]}"/></svg>`
 }
-function playerCard(i,k,editBtn){
+function editCurrentTrack(){
+ const reel=main.querySelector('.musicHead+.reel')
+ if(reel)edit(+reel.children[reelIndex(reel)].dataset.index)
+}
+function focusTrack(card){
+ const reel=card.parentElement
+ reel.scrollTo({left:card.offsetLeft-reel.firstElementChild.offsetLeft,behavior:'instant'})
+ card.classList.add('out')
+ card.querySelector('.record').scrollIntoView({block:'center',inline:'center',behavior:'smooth'})
+}
+function playerCard(i,k){
  const cover=photos(i)[0],art=cover?`<img alt="Capa do disco" src="${esc(cover)}">`:'♫'
  return `<div class="slide track" data-index="${k}"><h3>${esc(i.title)}</h3><small>${esc(i.artist||'Artista não informado')}</small>
- <div class=record><div class=vinyl aria-hidden=true><div class=labelArt>${cover?art:'<span class=mark>RK</span>'}</div></div><div class=cover>${art}</div></div>
+ <div class=record><div class=vinyl aria-hidden=true><div class=platter><div class=labelArt>${cover?art:'<span class=mark>RK</span>'}</div></div></div><div class=cover>${art}</div></div>
  <div class=transport><button aria-label="Anterior" onclick="stepTrack(this,-1)">${soundIcon('prev')}</button>
  <button class=listen aria-label="Reproduzir" onclick="playTrack(this)">${soundIcon('play')}</button>
  <button aria-label="Próxima" onclick="stepTrack(this,1)">${soundIcon('next')}</button></div>
  <div class=timeline><span>0:00</span><input type=range min=0 max=1 step=0.1 value=0 disabled aria-label="Posição da música"><span>–:––</span></div>
  <div class=provider></div><small class=playStatus role=status></small>
- <div class=trackLinks>${music(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noreferrer">Abrir link ↗</a>`:''} ${editBtn}</div><p>${esc(i.note)}</p></div>`
+ <div class=trackLinks>${music(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noreferrer">Abrir link ↗</a>`:''}</div><p>${esc(i.note)}</p></div>`
 }
 function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function paintDeck(){
@@ -927,7 +963,7 @@ function paintDeck(){
  const bar=activeTrack.querySelector('input'),duration=deck.duration
  bar.previousElementSibling.textContent=clockText(deck.currentTime)
  if(Number.isFinite(duration)&&duration>0){
-  bar.disabled=false;bar.max=duration;bar.value=deck.currentTime
+  bar.disabled=false;bar.max=duration;bar.value=deck.currentTime;bar.style.setProperty("--played",100*deck.currentTime/duration+"%")
   bar.nextElementSibling.textContent=clockText(duration)
  }
 }
@@ -949,7 +985,7 @@ function stopDeck(){
  card.querySelector('.provider').replaceChildren()
  card.querySelector('.playStatus').textContent=''
  const bar=card.querySelector('input')
- bar.disabled=true;bar.value=0;bar.previousElementSibling.textContent='0:00'
+ bar.disabled=true;bar.value=0;bar.style.setProperty('--played','0%');bar.nextElementSibling.textContent='–:––';bar.previousElementSibling.textContent='0:00'
  playIcon(card,false)
 }
 function stepTrack(button,step){
@@ -961,7 +997,7 @@ function stepTrack(button,step){
 function adjustVolume(){deck.volume=Math.min(1,deck.currentTime/3)}
 deck.onplaying=()=>{
  if(!activeTrack||deck.paused)return
- activeTrack.classList.add('out')
+ focusTrack(activeTrack)
  activeTrack.querySelector('.playStatus').textContent=''
  playIcon(activeTrack,true)
  clearInterval(fadeTimer);adjustVolume()
@@ -992,13 +1028,13 @@ async function playTrack(button){
    const embed=trackEmbed(item.url)
    if(!file&&embed){
     const frame=document.createElement('iframe')
-    frame.title=item.title;frame.src=embed;frame.allow='autoplay; encrypted-media; fullscreen'
+    frame.title=item.title;frame.src=embed+(embed.includes('?')?'&':'?')+'autoplay=1&enablejsapi=1&playsinline=1';frame.allow='autoplay; encrypted-media; fullscreen'
     frame.height=embed.includes('spotify.com')?152:210
     card.querySelector('.provider').append(frame)
-    card.classList.add('embedded')
+    card.classList.add('embedded','spinning');focusTrack(card)
     button.textContent='×';button.setAttribute('aria-label','Fechar player')
     status.textContent='Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
-    frame.scrollIntoView({block:'nearest'})
+    frame.onload=()=>{if(frame.isConnected&&embed.includes('youtube'))frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'https://www.youtube-nocookie.com')}
     return
    }
    if(!file&&!music(item.url))throw Error()
@@ -1014,6 +1050,17 @@ async function playTrack(button){
   status.textContent='Não foi possível tocar. Use um link direto de áudio ou adicione um arquivo pelo lápis.'
  }
 }
+
+window.addEventListener('message',event=>{
+ const frame=activeTrack?.querySelector('.provider iframe')
+ if(!frame||event.source!==frame.contentWindow||event.origin!==new URL(frame.src).origin)return
+ let msg=event.data
+ if(typeof msg==='string'){try{msg=JSON.parse(msg)}catch{return}}
+ if(msg?.type==='playback_update'&&typeof msg.data?.isPaused==='boolean')
+  activeTrack.classList.toggle('spinning',!msg.data.isPaused)
+ const state=msg?.event==='onStateChange'?msg.info:msg?.info?.playerState
+ if([0,1,2].includes(state))activeTrack.classList.toggle('spinning',state===1)
+})
 
 window.rkAndroidAlerts=location.hostname==="rk.invalid"&&navigator.userAgent.includes("RKAlerts/1")
 const sb=window.supabase?.createClient('https://rmwbyxyydrdnclwtxupw.supabase.co','sb_publishable_XdISawIPy0Ur1tJdhHLVQg_Xyv_D4oH',{auth:{detectSessionInUrl:false,storageKey:'rk-couple-v1'}})
@@ -1142,18 +1189,41 @@ async function unpack(doc,id){
  return copy
 }
 let toastTimer
-function alertNote(text){
- const toast=document.querySelector('#rkToast')
- const heading=document.createElement('strong')
- heading.textContent='Mural'
- toast.onclick=()=>{toast.hidden=true;go(9)}
- toast.replaceChildren(heading,document.createElement('br'),text)
- toast.hidden=false
- clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>toast.hidden=true,8000)
- if(window.rkAndroidAlerts)prompt('rk-note',text)
- else if(document.hidden&&window.Notification?.permission==='granted'){
-  try{const n=new Notification('Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
+const androidInbox=window.rkAndroidAlerts&&navigator.userAgent.includes('RKInbox/1')
+let letterTarget=''
+function openTarget(){
+ if(!letterTarget||!uid||modal.open||panel.open||viewer.open)return
+ const [id,reply]=letterTarget.split(':')
+ const k=data.items.findIndex(i=>i.kind===8&&i.id===id)
+ if(k<0||reply&&!data.items[k].reply)return
+ letterTarget=''
+ go(9);openLetter(k)
+ if(reply)requestAnimationFrame(()=>form.querySelector('.letter hr')?.scrollIntoView({block:'start'}))
+}
+window.checkLetterTap=()=>{
+ if(!androidInbox||!uid)return
+ const target=prompt('rk-tap','')
+ if(!target)return
+ letterTarget=target
+ openTarget()
+ if(letterTarget)sync()
+}
+async function registerInbox(){
+ if(!androidInbox||!uid)return
+ const user=uid,key='rk-inbox:'+user
+ let secret=localStorage.getItem(key)
+ if(!secret){secret=(uuid()+uuid()).replaceAll('-','');localStorage.setItem(key,secret)}
+ const res=await sb.rpc('rk_mural_register',{secret,enabled:true})
+ if(!res.error&&uid===user)prompt('rk-inbox',secret)
+}
+function alertNote(text,id,reply){
+ if(window.rkAndroidAlerts){
+  prompt('rk-note',androidInbox?JSON.stringify({id,reply,text}):text)
+ }else if(window.Notification?.permission==='granted'){
+  try{
+   const n=new Notification('Mural',{body:text})
+   n.onclick=()=>{window.focus();letterTarget=id+(reply?':reply':'');openTarget()}
+  }catch{}
  }
 }
 function enableAlerts(){
@@ -1227,8 +1297,11 @@ async function sync(){
    rows=target;people=members
    mondayUpdate()
    if(visibleChange)refreshShared()
-   const notices=alerts.map(([r,old])=>muralNotice(r,old,uid)).filter(Boolean)
-   if(notices.length)alertNote(notices.length===1?notices[0]:notices.length+' novidades no mural! 💙')
+   for(const [r,old] of alerts){
+    const text=muralNotice(r,old,uid)
+    if(text&&letterTarget.split(':')[0]!==r.id)alertNote(text,r.id,r.author===uid)
+   }
+   openTarget()
    if(conflict)message('Houve duas alterações no mesmo registro. Confira a versão compartilhada e as cópias offline.')
   }
   connected=true
@@ -1254,7 +1327,7 @@ function mondayUpdate(){
  if(!Number.isInteger(weeks)||day<firstAlert||now.slice(11,16)<'09:00'||day===firstAlert&&!approved)return
  const key='rk-monday:'+uid
  if(localStorage.getItem(key)===day)return
- const title='Nossas segundas 💙',body='Hoje é a '+(weeks+1)+'ª segunda-feira de vocês desde que se conheceram! 💙'
+ const title='Nossas segundas 💙',body='Hoje é a nossa '+(weeks+1)+'ª segunda-feira juntinhos!'
  if(document.hidden){
   if(window.Notification?.permission!=='granted')return
   try{new Notification(title,{body,tag:'rk-monday'})}catch{return}
@@ -1305,6 +1378,8 @@ async function connect(user){
  rows=saved?.rows||{};people=saved?.people||[]
  mondayUpdate()
  display();render();syncStatus()
+ registerInbox().catch(()=>{})
+ window.checkLetterTap()
  stream=sb.channel('rk-live').on('postgres_changes',{event:'*',schema:'public',table:'rk_records'},sync)
  .on('postgres_changes',{event:'*',schema:'public',table:'rk_members'},sync).subscribe(state=>{if(state==='SUBSCRIBED')sync()})
  await sync()
@@ -1315,15 +1390,15 @@ async function startRK(){
  let cached
  try{cached=sb&&(await sb.auth.getSession()).data.session}catch{}
  if(cached)await connect(cached.user)
- else{if(nativeMondays)prompt('rk-weekly','off');data=local;render();syncStatus()}
+ else{if(androidInbox)prompt('rk-inbox','');if(nativeMondays)prompt('rk-weekly','off');data=local;render();syncStatus()}
  cloudBtn.disabled=false
 }
-addEventListener('online',sync)
+addEventListener('online',()=>{sync();registerInbox().catch(()=>{})})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setInterval(()=>{
  if(!document.hidden&&navigator.onLine&&(stream?.state!=='joined'||!connected||notice||Object.values(rows).some(r=>r.dirty)))sync()
 },30000)
-for(const dialog of [modal,viewer,panel])dialog.addEventListener('close',()=>{if(notice==='Atualização pendente')sync()})
+for(const dialog of [modal,viewer,panel])dialog.addEventListener('close',()=>{if(notice==='Atualização pendente')sync();openTarget()})
 function authentication(register=false){
  show(`<h3>${register?'Ativar minha conta':'Entrar no RK'}</h3>
  <p>${register?'Cada pessoa cria seu próprio usuário. Guarde seu usuário e sua senha. Não há recuperação por e-mail.':'Entre para ver o espaço compartilhado.'}</p>
@@ -1387,6 +1462,11 @@ async function leave(){
  message('Sair da conta? O app voltará aos registros locais deste dispositivo.',async()=>{
   epoch++
   await sb.removeChannel(stream)
+  if(androidInbox){
+   const key='rk-inbox:'+uid,secret=localStorage.getItem(key)
+   if(secret)await sb.rpc('rk_mural_register',{secret,enabled:false})
+   prompt('rk-inbox','');localStorage.removeItem(key)
+  }
   const out=await sb.auth.signOut({scope:'local'})
   if(out.error){message('Falha ao sair. Verifique sua conexão.');return}
   if(nativeMondays)prompt('rk-weekly','off')

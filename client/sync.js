@@ -125,18 +125,41 @@ async function unpack(doc,id){
  return copy
 }
 let toastTimer
-function alertNote(text){
- const toast=document.querySelector('#rkToast')
- const heading=document.createElement('strong')
- heading.textContent='Mural'
- toast.onclick=()=>{toast.hidden=true;go(9)}
- toast.replaceChildren(heading,document.createElement('br'),text)
- toast.hidden=false
- clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>toast.hidden=true,8000)
- if(window.rkAndroidAlerts)prompt('rk-note',text)
- else if(document.hidden&&window.Notification?.permission==='granted'){
-  try{const n=new Notification('Mural',{body:text});n.onclick=()=>{window.focus();go(9)}}catch{}
+const androidInbox=window.rkAndroidAlerts&&navigator.userAgent.includes('RKInbox/1')
+let letterTarget=''
+function openTarget(){
+ if(!letterTarget||!uid||modal.open||panel.open||viewer.open)return
+ const [id,reply]=letterTarget.split(':')
+ const k=data.items.findIndex(i=>i.kind===8&&i.id===id)
+ if(k<0||reply&&!data.items[k].reply)return
+ letterTarget=''
+ go(9);openLetter(k)
+ if(reply)requestAnimationFrame(()=>form.querySelector('.letter hr')?.scrollIntoView({block:'start'}))
+}
+window.checkLetterTap=()=>{
+ if(!androidInbox||!uid)return
+ const target=prompt('rk-tap','')
+ if(!target)return
+ letterTarget=target
+ openTarget()
+ if(letterTarget)sync()
+}
+async function registerInbox(){
+ if(!androidInbox||!uid)return
+ const user=uid,key='rk-inbox:'+user
+ let secret=localStorage.getItem(key)
+ if(!secret){secret=(uuid()+uuid()).replaceAll('-','');localStorage.setItem(key,secret)}
+ const res=await sb.rpc('rk_mural_register',{secret,enabled:true})
+ if(!res.error&&uid===user)prompt('rk-inbox',secret)
+}
+function alertNote(text,id,reply){
+ if(window.rkAndroidAlerts){
+  prompt('rk-note',androidInbox?JSON.stringify({id,reply,text}):text)
+ }else if(window.Notification?.permission==='granted'){
+  try{
+   const n=new Notification('Mural',{body:text})
+   n.onclick=()=>{window.focus();letterTarget=id+(reply?':reply':'');openTarget()}
+  }catch{}
  }
 }
 function enableAlerts(){
@@ -210,8 +233,11 @@ async function sync(){
    rows=target;people=members
    mondayUpdate()
    if(visibleChange)refreshShared()
-   const notices=alerts.map(([r,old])=>muralNotice(r,old,uid)).filter(Boolean)
-   if(notices.length)alertNote(notices.length===1?notices[0]:notices.length+' novidades no mural! 💙')
+   for(const [r,old] of alerts){
+    const text=muralNotice(r,old,uid)
+    if(text&&letterTarget.split(':')[0]!==r.id)alertNote(text,r.id,r.author===uid)
+   }
+   openTarget()
    if(conflict)message('Houve duas alterações no mesmo registro. Confira a versão compartilhada e as cópias offline.')
   }
   connected=true
@@ -237,7 +263,7 @@ function mondayUpdate(){
  if(!Number.isInteger(weeks)||day<firstAlert||now.slice(11,16)<'09:00'||day===firstAlert&&!approved)return
  const key='rk-monday:'+uid
  if(localStorage.getItem(key)===day)return
- const title='Nossas segundas 💙',body='Hoje é a '+(weeks+1)+'ª segunda-feira de vocês desde que se conheceram! 💙'
+ const title='Nossas segundas 💙',body='Hoje é a nossa '+(weeks+1)+'ª segunda-feira juntinhos!'
  if(document.hidden){
   if(window.Notification?.permission!=='granted')return
   try{new Notification(title,{body,tag:'rk-monday'})}catch{return}
@@ -288,6 +314,8 @@ async function connect(user){
  rows=saved?.rows||{};people=saved?.people||[]
  mondayUpdate()
  display();render();syncStatus()
+ registerInbox().catch(()=>{})
+ window.checkLetterTap()
  stream=sb.channel('rk-live').on('postgres_changes',{event:'*',schema:'public',table:'rk_records'},sync)
  .on('postgres_changes',{event:'*',schema:'public',table:'rk_members'},sync).subscribe(state=>{if(state==='SUBSCRIBED')sync()})
  await sync()
@@ -298,15 +326,15 @@ async function startRK(){
  let cached
  try{cached=sb&&(await sb.auth.getSession()).data.session}catch{}
  if(cached)await connect(cached.user)
- else{if(nativeMondays)prompt('rk-weekly','off');data=local;render();syncStatus()}
+ else{if(androidInbox)prompt('rk-inbox','');if(nativeMondays)prompt('rk-weekly','off');data=local;render();syncStatus()}
  cloudBtn.disabled=false
 }
-addEventListener('online',sync)
+addEventListener('online',()=>{sync();registerInbox().catch(()=>{})})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setInterval(()=>{
  if(!document.hidden&&navigator.onLine&&(stream?.state!=='joined'||!connected||notice||Object.values(rows).some(r=>r.dirty)))sync()
 },30000)
-for(const dialog of [modal,viewer,panel])dialog.addEventListener('close',()=>{if(notice==='Atualização pendente')sync()})
+for(const dialog of [modal,viewer,panel])dialog.addEventListener('close',()=>{if(notice==='Atualização pendente')sync();openTarget()})
 function authentication(register=false){
  show(`<h3>${register?'Ativar minha conta':'Entrar no RK'}</h3>
  <p>${register?'Cada pessoa cria seu próprio usuário. Guarde seu usuário e sua senha. Não há recuperação por e-mail.':'Entre para ver o espaço compartilhado.'}</p>
@@ -370,6 +398,11 @@ async function leave(){
  message('Sair da conta? O app voltará aos registros locais deste dispositivo.',async()=>{
   epoch++
   await sb.removeChannel(stream)
+  if(androidInbox){
+   const key='rk-inbox:'+uid,secret=localStorage.getItem(key)
+   if(secret)await sb.rpc('rk_mural_register',{secret,enabled:false})
+   prompt('rk-inbox','');localStorage.removeItem(key)
+  }
   const out=await sb.auth.signOut({scope:'local'})
   if(out.error){message('Falha ao sair. Verifique sua conexão.');return}
   if(nativeMondays)prompt('rk-weekly','off')
