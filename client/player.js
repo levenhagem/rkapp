@@ -36,7 +36,7 @@ function playerCard(i,k){
  <button aria-label="Próxima" onclick="stepTrack(this,1)">${soundIcon('next')}</button></div>
  <div class=timeline><span>0:00</span><input type=range min=0 max=1 step=0.1 value=0 disabled aria-label="Posição da música"><span>–:––</span></div>
  <div class=provider></div><small class=playStatus role=status></small>
- <div class=trackLinks>${music(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noreferrer">Abrir link ↗</a>`:''}</div><p>${esc(i.note)}</p></div>`
+ </div>`
 }
 function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function paintDeck(){
@@ -131,7 +131,7 @@ async function playTrack(button){
     card.querySelector('.provider').append(frame)
     card.classList.add('embedded','spinning');focusTrack(card)
     button.textContent='×';button.setAttribute('aria-label','Fechar player')
-    status.textContent=item.sharedAudio?'Áudio indisponível agora. Usando o link original.':'Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
+    status.textContent=''
     frame.onload=()=>{if(frame.isConnected&&embed.includes('youtube'))frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'https://www.youtube-nocookie.com')}
     return
    }

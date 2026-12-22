@@ -226,23 +226,26 @@ main.quiet>*,main.quiet details[open]>aside{animation:none}
 .labelArt:after{content:'';position:absolute;width:11%;aspect-ratio:1;background:#f6faff;border-radius:50%;box-shadow:0 0 0 2px #162137}
 .vinyl:after{content:'';position:absolute;inset:4%;border-radius:50%;border:1px solid #abc3ff40;border-top:2px solid #cadcff88;animation:turnDisc 12s linear infinite paused}
 .track .cover{transition:transform .5s ease,opacity .4s}
-.track.out .cover{transform:translateX(-38%);opacity:0;pointer-events:none;transition:transform .85s ease,opacity .48s .35s}
+.track.out .cover{transform:translateX(-38%);opacity:0;visibility:hidden;pointer-events:none;transition:transform .85s ease,opacity .48s .35s,visibility 0s .83s}
 .out .vinyl{transform:translateX(12.5%);animation:extract .95s ease-in-out}
 .spinning .labelArt,.spinning .vinyl:after{animation-play-state:running}
 @keyframes extract{0%{transform:translateX(24%)}55%{transform:translateX(52%)}100%{transform:translateX(12.5%)}}
 @keyframes turnDisc{to{transform:rotate(360deg)}}
-.transport,.timeline,.trackLinks{display:flex;align-items:center;justify-content:center;gap:12px}
+.transport,.timeline{display:flex;align-items:center;justify-content:center;gap:12px}
 .transport button{width:42px;height:42px;border-radius:50%;padding:0;color:#21488e;background:#e5efff}
 .transport .listen{width:56px;height:56px;background:#315ed7;color:white;font-size:21px;box-shadow:0 4px 12px #315ed738}
 .track:only-child .transport button:not(.listen),.embedded .timeline{display:none}
 .timeline{font-size:13px;font-variant-numeric:tabular-nums;margin:8px 0}
 .timeline input{min-width:0;padding:0;accent-color:#315ed7}
-.trackLinks{margin-top:10px}.trackLinks a{color:#2346a1;font-weight:700}
+.playStatus:empty,.provider:empty{display:none}
 .provider iframe{width:100%;border:0;border-radius:14px;margin:10px 0}
 @media(prefers-reduced-motion:reduce){.track .cover,.vinyl,.vinyl:after,.labelArt,.out .vinyl{transition:none!important;animation:none!important}}
 .timeline span{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
 .timeline input{flex:1;width:auto}
-.transport button{display:grid;place-items:center}
+.transport button{display:grid;place-items:center;appearance:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+.transport button:focus:not(:focus-visible){outline:none}
+.transport button:focus-visible{outline:none;box-shadow:0 0 0 3px white,0 0 0 6px #2346a1}
+.transport svg{pointer-events:none}
 .transport svg{display:block;width:21px;height:21px;fill:currentColor}
 .labelArt{box-shadow:0 0 0 3px #0a1327,0 0 0 4px #8199ba44}
 .labelArt img{position:absolute;inset:0}
@@ -955,7 +958,7 @@ function playerCard(i,k){
  <button aria-label="Próxima" onclick="stepTrack(this,1)">${soundIcon('next')}</button></div>
  <div class=timeline><span>0:00</span><input type=range min=0 max=1 step=0.1 value=0 disabled aria-label="Posição da música"><span>–:––</span></div>
  <div class=provider></div><small class=playStatus role=status></small>
- <div class=trackLinks>${music(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noreferrer">Abrir link ↗</a>`:''}</div><p>${esc(i.note)}</p></div>`
+ </div>`
 }
 function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function paintDeck(){
@@ -1050,7 +1053,7 @@ async function playTrack(button){
     card.querySelector('.provider').append(frame)
     card.classList.add('embedded','spinning');focusTrack(card)
     button.textContent='×';button.setAttribute('aria-label','Fechar player')
-    status.textContent=item.sharedAudio?'Áudio indisponível agora. Usando o link original.':'Player externo • Para usar o fade-in, adicione um arquivo de áudio pelo lápis.'
+    status.textContent=''
     frame.onload=()=>{if(frame.isConnected&&embed.includes('youtube'))frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'https://www.youtube-nocookie.com')}
     return
    }
